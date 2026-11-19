@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-cream-bg: #FAF8F5;
+  --color-cream-card: #F4F0E8;
+  --color-espresso: #241D1A;
+  --color-terracotta: #B8664E;
+  --color-gold: #C2A278;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  background-color: var(--color-cream-bg);
+  color: var(--color-espresso);
+  font-family: var(--font-jost), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Custom focus states for luxury accessibility */
+:focus-visible {
+  outline: 2px solid #B8664E;
+  outline-offset: 3px;
+}
+
+/* Subtle luxury scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FAF8F5;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D9C8BE;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B8664E;
+}
+
+/* Typography styles */
+.font-serif {
+  font-family: var(--font-cormorant), Georgia, serif;
+}
+
+.font-sans {
+  font-family: var(--font-jost), -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Skip link styling */
+.skip-link {
+  position: absolute;
+  top: -999px;
+  left: 1rem;
+  background: #241D1A;
+  color: #FAF8F5;
+  padding: 0.75rem 1.5rem;
+  z-index: 9999;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: top 0.2s ease-in-out;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Soft image gradient overlay */
+.editorial-overlay {
+  background: linear-gradient(180deg, rgba(36, 29, 26, 0.1) 0%, rgba(36, 29, 26, 0.45) 100%);
+}
+
+.hero-overlay {
+  background: linear-gradient(180deg, rgba(30, 23, 20, 0.35) 0%, rgba(24, 19, 17, 0.6) 70%, rgba(24, 19, 17, 0.85) 100%);
+}
