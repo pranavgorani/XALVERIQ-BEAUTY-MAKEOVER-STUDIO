@@ -1,50 +1,86 @@
-import React from 'react';
-import Navbar from '@/components/Navbar';
-import Hero from '@/components/Hero';
-import TaglineBand from '@/components/TaglineBand';
-import Services from '@/components/Services';
-import Portfolio from '@/components/Portfolio';
-import About from '@/components/About';
-import VideoSection from '@/components/VideoSection';
-import FAQ from '@/components/FAQ';
-import Contact from '@/components/Contact';
-import Instagram from '@/components/Instagram';
-import Footer from '@/components/Footer';
-
-export default function HomePage() {
+import Link from "next/link";
+import {
+  Hero,
+  ServiceCards,
+  Heading,
+  FAQ,
+  LabLinks,
+  Gallery,
+} from "@/studio/ui";
+import { events } from "@/studio/catalog";
+import { Compare } from "@/studio/Mirror";
+export default function Home() {
   return (
     <>
-      <Navbar />
-      <main id="main-content" className="flex-1">
-        {/* 1. Hero */}
-        <Hero />
-
-        {/* 2. Tagline Band */}
-        <TaglineBand />
-
-        {/* 3. Services */}
-        <Services />
-
-        {/* 4. Portfolio / The Ellara Edit */}
-        <Portfolio />
-
-        {/* 5. About */}
-        <About />
-
-        {/* 6. Video / Film */}
-        <VideoSection />
-
-        {/* 7. FAQ */}
+      <Hero />
+      <section>
+        <Heading
+          tag="Our expertise"
+          title="Signature Services"
+          url="/services"
+          text="View All Services"
+        />
+        <ServiceCards home />
+      </section>
+      <section className="tint">
+        <Heading
+          tag="Try it on"
+          title="AI Beauty Lab"
+          url="/ai-studio"
+          text="Explore the lab"
+        />
+        <LabLinks />
+      </section>
+      <section>
+        <Heading
+          tag="The bridal edit"
+          title="Bridal Collections"
+          url="/portfolio"
+          text="All collections"
+        />
+        <Gallery home />
+      </section>
+      <section className="split tint">
+        <Compare />
+        <div>
+          <small className="kicker">Your wedding timeline</small>
+          <h2>One look for every moment</h2>
+          <div className="links">
+            {events.map((s) => (
+              <Link
+                prefetch={false}
+                key={s}
+                href={"/ai-studio/wedding-planner?event=" + s}
+              >
+                {s} ↗
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section>
+        <Heading tag="Plan your visit" title="Inside the Studio" />
+        <div className="links">
+          <Link prefetch={false} href="/packages">
+            Compare packages ↗
+          </Link>
+          <Link prefetch={false} href="/artists">
+            Meet the demo artists ↗
+          </Link>
+          <Link prefetch={false} href="/academy">
+            Explore the academy ↗
+          </Link>
+        </div>
+      </section>
+      <section>
+        <Heading
+          tag="Good to know"
+          title="Questions"
+          url="/contact"
+          text="Request a consultation"
+        />
         <FAQ />
-
-        {/* 8. Contact / Appointment Request */}
-        <Contact />
-
-        {/* 9. Instagram Grid */}
-        <Instagram />
-      </main>
-      {/* 10. Footer */}
-      <Footer />
+      </section>
     </>
   );
 }

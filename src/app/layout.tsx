@@ -1,72 +1,54 @@
-import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Jost } from "next/font/google";
+import Link from "next/link";
+import "@fontsource/cormorant-garamond/latin-500.css";
+import "@fontsource/cormorant-garamond/latin-500-italic.css";
+import "@fontsource-variable/manrope/index.css";
 import "./globals.css";
-
-const cormorant = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-cormorant",
-  display: "swap",
-});
-
-const jost = Jost({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--font-jost",
-  display: "swap",
-});
-
-export const metadata: Metadata = {
-  title: "ELLARA STUDIO — Beauty, Style & Timeless Artistry",
-  description: "Personalized makeup, elegant hairstyling, and beautiful experiences created around you.",
-  metadataBase: new URL("https://ellara-studio.vercel.app"),
-  openGraph: {
-    title: "ELLARA STUDIO — Beauty, Style & Timeless Artistry",
-    description: "Personalized makeup, elegant hairstyling, and beautiful experiences created around you.",
-    url: "https://ellara-studio.vercel.app",
-    siteName: "ELLARA STUDIO",
-    images: [
-      {
-        url: "/media/hero-poster.jpg",
-        width: 1200,
-        height: 630,
-        alt: "ELLARA STUDIO Luxury Beauty Atelier",
-      },
-    ],
-    locale: "en_US",
-    type: "website",
+import { brand } from "@/studio/catalog";
+import { Header } from "@/studio/ui";
+export const metadata = {
+  title: {
+    default: brand + " Beauty & Makeover Studio",
+    template: "%s | " + brand,
   },
-  twitter: {
-    card: "summary_large_image",
-    title: "ELLARA STUDIO — Beauty, Style & Timeless Artistry",
-    description: "Personalized makeup, elegant hairstyling, and beautiful experiences created around you.",
-    images: ["/media/hero-poster.jpg"],
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  description:
+    "Discover your look. Design your beauty. Own your moment. Explore bridal styling, virtual makeup and sample appointments.",
+  robots: { index: false },
+  openGraph: { images: ["/bride.webp"] },
+  twitter: { card: "summary_large_image" },
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+  ),
 };
-
-export const viewport: Viewport = {
-  themeColor: "#FAF8F5",
-  width: "device-width",
-  initialScale: 1,
-};
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${jost.variable} scroll-smooth`}>
-      <body className="bg-cream-100 text-espresso-900 antialiased selection:bg-terracotta-100 selection:text-terracotta-700 min-h-screen flex flex-col">
-        <a href="#main-content" className="skip-link">
-          Skip to main content
-        </a>
-        {children}
+    <html lang="en-IN">
+      <body>
+        <Header />
+        <main id="main">{children}</main>
+        <footer>
+          <strong>{brand} · Beauty & Makeover Studio</strong>
+          <p>
+            Demonstration only · All portraits are AI-generated. No live
+            bookings or messaging.
+          </p>
+          {[
+            "faq",
+            "artists",
+            "blog",
+            "dashboard",
+            "testimonials",
+            "privacy",
+            "terms",
+            "cancellation",
+            "refund-policy",
+            "ai-disclaimer",
+          ].map((k) => (
+            <Link prefetch={false} key={k} href={"/" + k}>
+              {k.replaceAll("-", " ")}
+            </Link>
+          ))}
+          <p>Powered by XALVERIQ</p>
+        </footer>
       </body>
     </html>
   );

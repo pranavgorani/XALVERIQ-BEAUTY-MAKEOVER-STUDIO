@@ -3,7 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { Instagram as InstagramIcon, ArrowUpRight } from 'lucide-react';
+import { Camera as InstagramIcon, ArrowUpRight } from 'lucide-react';
 import { siteContent } from '@/data/content';
 
 export default function Instagram() {

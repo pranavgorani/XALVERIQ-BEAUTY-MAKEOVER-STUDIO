@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Instagram, CheckCircle2, BookOpen, X, ArrowRight } from 'lucide-react';
+import { Camera as Instagram, CheckCircle2, BookOpen, X, ArrowRight } from 'lucide-react';
 import { siteContent } from '@/data/content';
 
 export default function About() {
