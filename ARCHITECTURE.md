@@ -1,0 +1,2 @@
+# Architecture
+Next App Router → shared catalog and React views → same-origin server handlers → local SQLite on a persistent Node host. Keep imagery on device. Server owns pricing, sessions and reservations. Cloud target is a separately provisioned PostgreSQL schema with organization membership and row security. Never persist SQLite writes on ephemeral serverless filesystems.

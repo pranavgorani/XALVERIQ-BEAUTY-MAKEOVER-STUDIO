@@ -1,0 +1,2 @@
+# Studio identity
+Pearl #FAF9F6 surfaces, espresso #292321 text, champagne #C5A572 rules, ivory #F1E9DF panels, nude #D8ADA6 and lavender #E8E1F3 accents. Cormorant Garamond display with italic emphasis and Manrope controls. Use generous gutters, square editorial crops and clearly disclosed synthetic portraits.
