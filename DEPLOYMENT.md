@@ -1,11 +1,5 @@
 # Release guide
-No Git remote was configured. After verifying ownership of an empty GitHub destination, substitute the organization and repository and run from the project directory.
-
-```powershell
-git remote add origin https://github.com/OWNER/REPOSITORY.git
-git remote -v
-git push -u origin feature/xalveriq-studio
-```
+The target is [pranavgorani/XALVERIQ-BEAUTY-MAKEOVER-STUDIO](https://github.com/pranavgorani/XALVERIQ-BEAUTY-MAKEOVER-STUDIO) on branch main. Verify the origin URL and run the checks in README.md before publishing changes.
 
 Review the diff and checks, then open a PR. Keep .env.local, SQLite, logs and test artifacts outside Git.
 
