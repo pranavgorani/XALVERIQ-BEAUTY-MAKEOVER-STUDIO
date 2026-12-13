@@ -1,0 +1,280 @@
+import "./ledger.mjs";
+import { spawn } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+import { strict as assert } from "node:assert";
+import { setTimeout as pause } from "node:timers/promises";
+mkdirSync("test-output", { recursive: true });
+const port = 3219,
+  url = "http://localhost:" + port,
+  file = "test-output/" + Date.now() + ".sqlite";
+const server = spawn(
+  process.execPath,
+  ["node_modules/next/dist/bin/next", "start", "-p", String(port)],
+  {
+    env: {
+      ...process.env,
+      NEXT_PUBLIC_APP_URL: url,
+      STUDIO_DB: file,
+      RAZORPAY_KEY_ID: "",
+      RAZORPAY_WEBHOOK_SECRET: crypto.randomUUID(),
+      OPENAI_API_KEY: "",
+    },
+    stdio: "inherit",
+  },
+);
+let browser, db;
+try {
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(url)).ok) break;
+    } catch (e) {
+      if (i === 59) throw e;
+    }
+    await pause(500);
+  }
+  function client() {
+    let cookie = "";
+    return async (
+      path,
+      data,
+      status = 200,
+      method = data === undefined ? "GET" : "POST",
+    ) => {
+      const res = await fetch(url + "/api/" + path, {
+        method,
+        headers: { cookie, origin: url, "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      cookie = res.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+      const result = await res.json();
+      if (status)
+        assert.equal(res.status, status, path + ": " + JSON.stringify(result));
+      return { ...result, status: res.status };
+    };
+  }
+  const a = client(),
+    b = client(),
+    staff = client(),
+    admin = client();
+  const creds = { email: "a@example.test", password: crypto.randomUUID() };
+  await a("customer/bookings", undefined, 401);
+  await a("register", creds);
+  await a("logout", {});
+  await a("login", creds);
+  await b("register", { ...creds, email: "b@example.test" });
+  await staff("register", { ...creds, email: "staff@example.test" });
+  await admin("register", { ...creds, email: "admin@example.test" });
+  db = new DatabaseSync(file);
+  db.exec(
+    "UPDATE users SET role='admin' WHERE email='admin@example.test'; UPDATE users SET role='artist',artist='Mira' WHERE email='staff@example.test'",
+  );
+  await a("admin/services", {}, 403);
+  await admin("admin/services", { service: "party", amount: 3900 });
+  assert.equal((await a("quotes", { service: "party" })).total, 390000);
+  console.log("PASS auth, role and price changes");
+  const p = {
+    artist: "Mira",
+    date: "2036-08-08",
+    time: "13:00",
+    details: "Sample wedding",
+    service: "bridal",
+    terms: true,
+    people: 1,
+    events: 1,
+    extras: ["Hair"],
+    km: 10,
+  };
+  const q = await a("quotes", p);
+  assert.equal(q.total, 1720000);
+  assert.equal(q.deposit, 430000);
+  await b("quotes/" + q.id, undefined, 404);
+  await a("bookings", { ...p, total: 1 }, 409);
+  const results = await Promise.all(
+    [a, b].map((c) => c("bookings", { ...p, total: q.total }, 0)),
+  );
+  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+  const winner = results[0].id ? a : b,
+    loser = winner === a ? b : a,
+    id = results.find((r) => r.id).id;
+  await loser("bookings/" + id, undefined, 404);
+  await staff("artist/blocks", { ...p, time: "09:00" });
+  await winner("bookings/" + id + "/reschedule", { ...p, time: "09:00" }, 409);
+  await winner("bookings/" + id + "/reschedule", { ...p, time: "17:00" });
+  await winner("payments/order", { id, full: false }, 503);
+  await winner("bookings/" + id + "/cancel", {});
+  await a("webhooks/razorpay", {}, 401);
+  await a("ai/chat", { prompt: "test", consent: true }, 503);
+  const look = await a("customer/looks", { name: "sample" });
+  assert.equal(
+    (await b("customer/looks/" + look.id, {}, 200, "DELETE")).removed,
+    0,
+  );
+  assert.equal(
+    (await a("customer/looks/" + look.id, {}, 200, "DELETE")).removed,
+    1,
+  );
+  for (const name of ["Wedding", "Reception"])
+    await a("customer/plans", { name, note: "2036-08-09T12:00" });
+  assert.equal((await a("customer/plans"))[1].data.name, "Wedding");
+  for (const progress of [0, 1, 2, 3])
+    await a("customer/courses", { name: "Self Makeup Masterclass", progress });
+  assert.equal((await a("customer/courses"))[0].data.progress, 3);
+  await a("account", {}, 200, "DELETE");
+  await a("customer/bookings", undefined, 401);
+  console.log(
+    "PASS concurrent booking, isolation, calendar, cancellation, offline gates, looks, plans, lessons and deletion",
+  );
+  browser = await chromium.launch({
+    channel: "chrome",
+    headless: true,
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  const page = await browser.newPage();
+  const src = await import("../src/studio/catalog.ts");
+  const authCookies = {};
+  for (const key of ["staff", "admin", "b"]) {
+    const response = await fetch(url + "/api/login", {
+      method: "POST",
+      headers: { origin: url, "content-type": "application/json" },
+      body: JSON.stringify({ ...creds, email: key + "@example.test" }),
+    });
+    assert.ok(response.ok);
+    authCookies[key] = response.headers.get("set-cookie").split(";")[0];
+  }
+  const urls = ["", ...src.pages];
+  const bid = db
+    .prepare("SELECT id FROM bookings WHERE owner=?")
+    .get("b@example.test")?.id;
+  if (bid) urls.push("booking/" + bid, "checkout/" + bid);
+  else {
+    const r = await b("bookings", { ...p, total: q.total }, 201);
+    urls.push("booking/" + r.id, "checkout/" + r.id);
+  }
+  for (const path of urls) {
+    const cookie =
+      authCookies[
+        path.startsWith("admin")
+          ? "admin"
+          : path.startsWith("artist-dashboard")
+            ? "staff"
+            : "b"
+      ];
+    const res = await fetch(url + "/" + path, {
+      headers: { cookie },
+      redirect: "manual",
+    });
+    assert.equal(res.status, 200, path);
+    const html = await res.text();
+    assert.ok(
+      html.includes("<h1") &&
+        !html.includes("NEXT_HTTP_ERROR_FALLBACK;404") &&
+        !html.includes("NEXT_REDIRECT"),
+      path,
+    );
+  }
+  console.log("PASS rendered paths", urls.length);
+  page.setDefaultTimeout(12000);
+  page.on("pageerror", (e) => console.log("Page error", e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") console.log(m.text().slice(0, 160));
+  });
+  const go = async (p) => {
+    const res = await page.goto(url + p);
+    assert.ok(res.ok(), p + " " + res.status());
+    await page.evaluate(() => document.fonts.ready);
+  };
+  await go("/dashboard");
+  await page.waitForURL(/login/);
+  assert.match(page.url(), /login/);
+  await go("/");
+  for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 930 });
+    await page.waitForTimeout(150);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+    if ([390, 1440].includes(width))
+      await page.screenshot({ path: "test-output/" + width + ".jpg" });
+    if (width === 360) {
+      await page.getByRole("button", { name: "Menu" }).click();
+      await page.locator("nav a").last().waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator("nav").waitFor({ state: "hidden" });
+    }
+  }
+  console.log("PASS mobile and desktop widths, menu, redirect");
+  await page.locator("nav a").first().click();
+  await page.locator(".card").first().click();
+  await page.getByText("Get a quote").click();
+  await page.getByText("Review quotation").click();
+  await page.getByText(/Deposit ₹/).waitFor();
+  console.log("PASS home to quote");
+  await go("/register?next=book");
+  await page.getByLabel("Email").fill("chrome@example.test");
+  await page.getByLabel(/Password/).fill(crypto.randomUUID());
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL("**/book");
+  await page.locator("input[type=date]").fill("2036-08-16");
+  await page.locator("select").nth(1).selectOption({ index: 1 });
+  await page.locator("textarea").fill("Sample event");
+  await page.getByText("Review quotation").click();
+  await page.locator("input[name=terms]").check();
+  await page.getByText("Request manual confirmation").click();
+  await page.waitForURL("**/booking-success?*");
+  await page.getByText(/Reference /).waitFor();
+  console.log("PASS browser registration to booking");
+  await go("/ai-studio/virtual-makeup");
+  await page.locator("#portrait").setInputFiles("public/1.webp");
+  await page.getByText(/Face detected ·/).waitFor({ timeout: 30000 });
+  const frame = () =>
+    page
+      .locator("canvas")
+      .last()
+      .evaluate((el) =>
+        el
+          .getContext("2d")
+          .getImageData(0, 0, el.width, el.height)
+          .data.reduce((sum, n) => sum + n, 0),
+      );
+  const before = await frame();
+  await page.locator(".swatch").nth(2).click();
+  await page.getByLabel(/Intensity/).fill("90");
+  await page.waitForTimeout(300);
+  const after = await frame();
+  assert.ok(after !== before, "preview must change");
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: () => Promise.reject(new DOMException("denied")),
+    }),
+  );
+  await page.locator("#camera").click();
+  await page.getByText(/Camera unavailable/).waitFor();
+  await page.locator("#clear").click();
+  await page.getByText(/Face detected ·/).waitFor();
+  console.log("PASS face, tint, camera denial and reset");
+  await go("/ai-studio/outfit-matching");
+  await page.locator("input[type=file]").setInputFiles("public/0.webp");
+  await page.getByText(/Colour sampled/).waitFor();
+  await page.getByText("Try lip colour").waitFor();
+  await go("/ai-studio/3d-beauty");
+  await page.locator(".scene canvas").waitFor();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: "test-output/3d.jpg" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (t, ...args) {
+      return t.includes("webgl") ? null : original.call(this, t, ...args);
+    };
+  });
+  await go("/ai-studio/3d-beauty");
+  await page.getByText(/WebGL unavailable/).waitFor();
+  console.log("PASS outfit extraction, WebGL and mobile fallback");
+} finally {
+  await browser?.close();
+  db?.close();
+  server.kill();
+}

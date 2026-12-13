@@ -1,0 +1,4 @@
+# Configure a demo
+Set NEXT_PUBLIC_STUDIO_NAME and NEXT_PUBLIC_APP_URL (origin without trailing slash) before build. Edit src/studio/catalog.ts for artist names, service slugs, schedules and sample amounts. Keep artist role mapping in tests/roles.mjs in sync. Use /admin/services for runtime price overrides. /admin/portfolio revisions select image numbers 0 through 5 and a collection slug such as soft-glam. Remove a revision to restore the previous image. Brand colours and typography are in src/app/globals.css.
+
+Provision one database per installation. The hosted plan column anticipates starter, professional, premium and enterprise. Billing and entitlement enforcement are pending. No geographic coverage or verified contact details are published.

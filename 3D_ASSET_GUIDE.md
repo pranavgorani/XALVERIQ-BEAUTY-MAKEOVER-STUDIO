@@ -1,0 +1,4 @@
+# Cosmetics viewer
+src/studio/Scene.tsx builds original meshes for a sloped lipstick, perfume bottle, pump dispenser, compact with mirror, two brushes, palette and pedestal. RoomEnvironment provides reflections. The dialog lazy loads the scene. Drag horizontally or press arrow keys. Change the shade with the colour picker. Rendering pauses outside the viewport and automatic motion stops with reduced motion.
+
+The shapes are procedural approximations. Add licensed PBR models and face UV masks before offering detailed product inspection or realistic facial rendering. Validate triangle count, texture rights and colour management on physical mobile devices. The seven concept portraits were generated for this demo. Avoid presenting them as clients.

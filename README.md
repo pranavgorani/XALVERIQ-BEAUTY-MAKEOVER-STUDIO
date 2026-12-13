@@ -1,54 +1,44 @@
-# ELLARA STUDIO — Luxury Beauty, Makeup & Atelier
+# XALVERIQ Beauty & Makeover Studio
+Where Beauty Meets Intelligence.
 
-> *Beauty, Style & Timeless Artistry*
+An India-focused, local demonstration of bridal discovery, on-device makeup, a rotatable cosmetics collection, outfit colour matching, wedding planning, sample lessons, CRM, itemized quotations and artist calendars. All portraits are generated concepts. Use synthetic account and event details. This is a development installation with sample pricing.
 
-An editorial single-page website for **ELLARA STUDIO**, a luxury bridal and beauty atelier. Built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, and **Framer Motion**, optimized for high performance, accessibility, and instant deployment on **Vercel**.
+## Run
+Use Node 26 and npm. Run in a fully downloaded folder. Cloud-only OneDrive files can interrupt compilers.
 
----
-
-## ✨ Features & Architecture
-
-- **Aesthetic Direction:** Warm ivory/cream palettes, soft blush, terracotta, muted gold accents, and deep espresso brown typography (`Cormorant Garamond` serif and `Jost` sans).
-- **Sticky Morphing Navigation:** Transparent over the hero with backdrop blur, smoothly transitions to solid cream on scroll. Features an accessible mobile slide-over drawer and quick "Book Now" CTA.
-- **Hero Section:** Full-height cinematic poster with warm editorial lighting, dual CTAs (*Book Your Appointment*, *Explore Our Work*), and animated discovery scroll indicator.
-- **Services (01–05):** Numbered cards with smooth hover zoom, tags, duration indicators, and direct link pre-selection to the booking form.
-- **Portfolio & Lightbox ("The Ellara Edit"):** Filterable tabs (*All, Bridal, Hair, Makeup, Beauty, Editorial*), dynamic counter (`06 SELECTED LOOKS`), masonry layout, full keyboard-navigable Lightbox modal (Esc, arrow keys, backdrop close), and wide salon interior banner (*A Space For Your Story*).
-- **About Studio:** Four feature chips (*Individual consultation, Personalized styling, Considered beauty, Your occasion, your way*), interactive story modal, and Instagram link.
-- **Cinematic Film ("A Moment of Ellara"):** Film banner with preview modal and ambient sound badges.
-- **FAQ Accordion (01–06):** Smooth animated accordion clarifying appointment policies and consultation availability.
-- **Appointment Request Form:** Split layout with atelier details, interactive form validated via `react-hook-form` + `zod`, hidden honeypot field, and demo mode success state.
-- **Instagram Grid:** 4-column feed preview with hover overlay *View the moment* and `@yourstudio.demo` handle.
-- **Dedicated Privacy Page (`/privacy`):** Full editorial compliance page with back-to-home navigation.
-- **Single Source of Truth:** All content, imagery, and copy managed in `src/data/content.ts`.
-
----
-
-## 🚀 Getting Started
-
-### 1. Install dependencies
-```bash
-npm install
+```powershell
+npm.cmd ci
+Copy-Item .env.example .env.local
+npm.cmd run dev
 ```
 
-### 2. Run local development server
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Skip the copy if you already have local settings. Visit http://localhost:3000 using localhost consistently. No keys are required. The install copies MediaPipe WASM assets into public/wasm. The first dynamic page initializes studio.sqlite. Set STUDIO_DB to a writable persistent path for another local installation.
 
-### 3. Build for production
-```bash
-npm run build
-npm run start
+## Explore
+Register at /register. Check /book and /dashboard/bookings. Try /ai-studio/virtual-makeup, /ai-studio/3d-beauty and /academy. Sample staff profiles are independent of login accounts. After registering separate test users, use an operator terminal in the workspace to assign roles, then sign in again.
+
+```powershell
+node --env-file-if-exists=.env.local tests/roles.mjs admin@example.test admin
+node --env-file-if-exists=.env.local tests/roles.mjs artist@example.test artist Mira
 ```
 
----
+Visit /admin or /artist-dashboard. Never expose local role management as a public endpoint.
 
-## 🌐 Deploy to Vercel
+## Verify
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run build
+npm.cmd test
+npm.cmd start
+```
 
-This repository is pre-configured and 100% ready for zero-config deployment on [Vercel](https://vercel.com):
+Tests use installed Chrome, localhost port 3219 and isolated SQLite files under ignored test-output. Stop other servers on that port first. Optional Lighthouse audit uses port 3222 after installing Lighthouse with npm.cmd install --prefix test-output/tools lighthouse. Run node tests/audit.mjs.
 
-1. Push your repository to GitHub / GitLab / Bitbucket.
-2. Import the project into your Vercel Dashboard.
-3. Framework Preset: **Next.js**.
-4. Click **Deploy**.
+## Configuration and limits
+Next.js 16 App Router, React 19, strict TypeScript, CSS, Three.js, MediaPipe Face Landmarker, Zod, Node SQLite and Razorpay. The inactive Ellara components are retained for reference. Read [feature status](FEATURE_MATRIX.md) and [test report](TEST_REPORT.md).
+
+- [AI setup](AI_SETUP.md) covers optional OpenAI text advice. Local style guides use rules.
+- Use only Razorpay sandbox credentials in RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET. Configure payment.captured for /api/webhooks/razorpay in an isolated HTTPS test environment. No live mode. [API guide](API_DOCUMENTATION.md).
+- WhatsApp, mail and Google Calendar credentials are reserved. No outbound workflows run. ICS export is local.
+- [Database](DATABASE_SCHEMA.md) describes the separate PostgreSQL design. [Deployment](DEPLOYMENT.md) covers Git and hosting gates. Review [security](SECURITY.md) before sharing.

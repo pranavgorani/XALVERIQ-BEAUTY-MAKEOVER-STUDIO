@@ -1,0 +1,4 @@
+# AI setup
+MediaPipe Face Landmarker float16 v1 is served at /face.task. Source [Google model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task). The [web task](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js) runs in the browser on the CPU. The CSP blocks external diagnostic logging. Camera requires localhost or HTTPS. Use one clear portrait. Reset or leave the mirror to stop video. User photos are never stored by the API.
+
+Set AI_PROVIDER=openai, OPENAI_API_KEY and OPENAI_MODEL to an account-enabled Chat Completions text model. Restart, sign in and consent to text submission. The server requests no storage, uses a 20 second timeout and renders text. No external image processing, Gemini adapter or autonomous tool execution. Pricing always runs locally on the server. Verify model access, costs and provider retention before any launch.

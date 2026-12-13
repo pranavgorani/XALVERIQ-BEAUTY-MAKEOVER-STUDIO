@@ -1,0 +1,7 @@
+# Persistence
+src/studio/db.ts applies idempotent SQLite DDL at first access. users holds salted scrypt hashes and operator-managed roles. sessions stores token digests. records groups owner-scoped JSON documents, leads, blocks, edits and audit entries. prices overrides the seed catalog. bookings holds INR minor units and local date/time interpreted at +05:30. A partial unique index protects active artist slots. orders ties a gateway order and a unique captured payment to a booking. Transactions serialize booking creation and payment credit.
+
+One database file per demonstration. No tenant switching. Protect backups and exclude data from version control. The ignored test-output directory may contain synthetic accounts.
+
+## Supabase target
+supabase/migrations/001_studio.sql defines 54 PostgreSQL tables, UUID keys, organization-scoped references, an appointment exclusion constraint and restrictive RLS. supabase/seed.sql inserts a demo organization only. Review in a disposable Supabase project with auth.users and btree_gist available. Membership and organization reads are scoped. Module reads require an admin membership. Client writes are denied by default. Add narrowly scoped customer and artist policies and verify isolation before wiring up hosted auth. The migration has not been applied. The SQLite runtime does not use this schema.
