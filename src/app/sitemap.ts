@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/studio/site";
 import { pages, menus } from "@/studio/catalog";
 export default function sitemap() {
   return ["", ...pages]
@@ -7,7 +8,6 @@ export default function sitemap() {
         !["login", "register", "booking-success"].includes(p),
     )
     .map((p) => ({
-      url:
-        (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000") + "/" + p,
+      url: siteOrigin() + "/" + p,
     }));
 }

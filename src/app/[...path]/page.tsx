@@ -12,11 +12,11 @@ import {
   money,
   brand,
 } from "@/studio/catalog";
-import { session, catalog, one, records } from "@/studio/db";
+import { storageReady, session, catalog, one, records } from "@/studio/db";
 import { Auth, Book, Action, Appointment } from "@/studio/Forms";
 import { Gallery, ServiceCards, LabLinks, Cards, FAQ } from "@/studio/ui";
 import Mirror, { Compare } from "@/studio/Mirror";
-import Scene from "@/studio/Scene";
+import { Scene } from "@/studio/ui";
 import { Planner, StyleTool } from "@/studio/Tools";
 import Dashboard from "@/studio/Dashboard";
 type Props = {
@@ -83,7 +83,8 @@ export default async function Page({ params, searchParams }: Props) {
   )
     notFound();
   const token = (await cookies()).get("studio")?.value;
-  const u = token ? session(token) : undefined,
+  const configured = storageReady();
+  const u = token && configured ? await session(token) : undefined,
     email = String(u?.email || "");
   if (
     (Object.hasOwn(menus, g) ||
@@ -96,9 +97,7 @@ export default async function Page({ params, searchParams }: Props) {
     (g === "artist-dashboard" && u?.role !== "artist")
   )
     notFound();
-  const list = process.env.VERCEL
-    ? (await import("@/studio/catalog")).services
-    : catalog();
+  const list = await catalog();
   const service = list.find((s) => s.id === k);
   const heading =
     service?.name ||
@@ -128,7 +127,21 @@ export default async function Page({ params, searchParams }: Props) {
       aria-label={heading + " AI concept"}
     />
   );
-  function content() {
+  async function content() {
+    if (
+      !configured &&
+      ["login", "register", "consultation", "contact", "book"].includes(g)
+    )
+      return (
+        <div className="panel">
+          <h2>Online reservations are unavailable</h2>
+          <p>
+            Accounts, enquiries and scheduling need a hosted database. You can
+            still explore services and calculate an estimate.
+          </p>
+          {link("ai-studio/price-estimator", "Estimate your price")}
+        </div>
+      );
     if (Object.hasOwn(menus, g))
       return (
         <Dashboard
@@ -217,11 +230,11 @@ export default async function Page({ params, searchParams }: Props) {
         />
       );
     if (["booking", "checkout", "booking-success"].includes(g)) {
-      const b = one(
+      const b = (await one(
         "SELECT * FROM bookings WHERE owner=? AND id=?",
         email,
         k || q.id || "",
-      ) as unknown as Booking;
+      )) as unknown as Booking;
       if (!b)
         return (
           <Link prefetch={false} href="/dashboard/bookings">
@@ -252,7 +265,7 @@ export default async function Page({ params, searchParams }: Props) {
         </div>
       );
     if (g === "portfolio") {
-      const edits = process.env.VERCEL ? [] : records("portfolio");
+      const edits = !configured ? [] : await records("portfolio");
       if (!k)
         return (
           <>
@@ -318,8 +331,8 @@ export default async function Page({ params, searchParams }: Props) {
       const i = courses.map(slug).indexOf(k),
         name = courses[i],
         progress = email
-          ? records("courses", email).find((v) => v.data.name === name)?.data
-              .progress
+          ? (await records("courses", email)).find((v) => v.data.name === name)
+              ?.data.progress
           : undefined;
       return (
         <div className="split">
@@ -388,7 +401,9 @@ export default async function Page({ params, searchParams }: Props) {
       return (
         <Planner
           event={q.event}
-          initial={email ? records("plans", email).map((v) => v.data) : []}
+          initial={
+            email ? (await records("plans", email)).map((v) => v.data) : []
+          }
         />
       );
     if (k === "beauty-consultant")
@@ -424,7 +439,7 @@ export default async function Page({ params, searchParams }: Props) {
         · Demo
       </small>
       <h1>{heading}</h1>
-      {content()}
+      {await content()}
     </section>
   );
 }

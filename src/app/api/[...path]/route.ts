@@ -1,4 +1,4 @@
-import { db } from "@/studio/db";
+import { db, storageReady, slotsForDay } from "@/studio/db";
 import { reconcileCapture } from "@/studio/ledger";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -24,7 +24,7 @@ import {
   options,
 } from "@/studio/db";
 import { artists, slots, courses, looks, slug } from "@/studio/catalog";
-import Razorpay from "razorpay";
+export const runtime = "nodejs";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
     status,
@@ -40,8 +40,6 @@ const sign = (key: string, text: string) =>
 const label = z.string().trim().min(1).max(1200);
 const emailSchema = z.string().email().max(200).toLowerCase();
 async function handle(req: NextRequest) {
-  if (process.env.VERCEL)
-    return fail("Persistent database required for this demo", 503);
   const path = req.nextUrl.pathname.slice(5),
     [group, id, act] = path.split("/"),
     post = req.method === "POST",
@@ -60,7 +58,9 @@ async function handle(req: NextRequest) {
     !get &&
     !hook &&
     (req.headers.get("origin") !==
-      (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin) ||
+      (process.env.NEXT_PUBLIC_APP_URL
+        ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin
+        : req.nextUrl.origin) ||
       !req.headers.get("content-type")?.startsWith("application/json"))
   )
     return fail("Invalid origin or content type", 403);
@@ -80,14 +80,22 @@ async function handle(req: NextRequest) {
     return fail("Invalid signature", 401);
   const body: unknown = JSON.parse(raw || "{}");
   const token = req.cookies.get("studio")?.value || "";
-  const user = session(token),
+  if (
+    !storageReady() &&
+    !((path === "catalog" && get) || (path === "quotes" && post))
+  )
+    return fail(
+      "Accounts and reservations require hosted database configuration.",
+      503,
+    );
+  const user = token && storageReady() ? await session(token) : undefined,
     email = String(user?.email || ""),
     admin = user?.role === "admin";
   if (post && (path === "register" || path === "login")) {
     const input = z
       .object({ email: emailSchema, password: z.string().min(10).max(128) })
       .parse(body);
-    const old = one("SELECT hash FROM users WHERE email=?", input.email);
+    const old = await one("SELECT hash FROM users WHERE email=?", input.email);
     const salt =
       path === "login" && old ? String(old.hash).split(".")[0] : randomUUID();
     const hash =
@@ -99,16 +107,16 @@ async function handle(req: NextRequest) {
       }).toString("hex");
     if (path === "register") {
       if (old) return fail("Account unavailable", 409);
-      run("INSERT INTO users(email,hash) VALUES(?,?)", input.email, hash);
+      await run("INSERT INTO users(email,hash) VALUES(?,?)", input.email, hash);
     } else if (!old || !equal(hash, String(old.hash)))
       return fail("Incorrect login", 401);
     const key = randomUUID() + randomUUID();
-    run(
+    await run(
       "DELETE FROM sessions WHERE token=? OR expires<?",
       digest(token),
       Date.now(),
     );
-    run(
+    await run(
       "INSERT INTO sessions VALUES(?,?,?)",
       digest(key),
       input.email,
@@ -120,6 +128,7 @@ async function handle(req: NextRequest) {
       sameSite: "lax",
       secure:
         req.nextUrl.protocol === "https:" ||
+        !!env.VERCEL ||
         env.NEXT_PUBLIC_APP_URL?.startsWith("https://"),
       maxAge: 86400,
       path: "/",
@@ -127,35 +136,35 @@ async function handle(req: NextRequest) {
     return res;
   }
   if (path === "logout" && post) {
-    run("DELETE FROM sessions WHERE token=?", digest(token));
+    await run("DELETE FROM sessions WHERE token=?", digest(token));
     const res = json({ ok: true });
     res.cookies.delete("studio");
     return res;
   }
-  if (path === "catalog" && get) return json(catalog());
+  if (path === "catalog" && get) return json(await catalog());
   if (path === "availability" && get) {
     const date = z.string().date().parse(req.nextUrl.searchParams.get("date"));
     return json(
       artists
         .flatMap((artist) => slots.map((time) => ({ artist, time, date })))
-        .filter(available),
+        .filter(await slotsForDay(date)),
     );
   }
   if (path === "quotes" && post) {
-    const q = quote(body);
-    return json({ ...q, id: email ? save("quotes", email, q) : null });
+    const q = await quote(body);
+    return json({ ...q, id: email ? await save("quotes", email, q) : null });
   }
   if (path === "consultation" && post) {
     const lead = z
       .object({ email: emailSchema, details: label, consent: z.literal(true) })
       .parse(body);
     return json({
-      id: save("leads", email || "guest", { ...lead, stage: "New" }),
+      id: await save("leads", email || "guest", { ...lead, stage: "New" }),
     });
   }
   if (!user && !hook) return fail("Sign in required", 401);
   if (group === "quotes" && get) {
-    const row = one(
+    const row = await one(
       "SELECT data FROM records WHERE kind='quotes' AND id=? AND owner=?",
       id,
       email,
@@ -175,12 +184,12 @@ async function handle(req: NextRequest) {
         events: z.literal(1),
       })
       .parse(body);
-    return transaction(() => {
-      const q = quote(p);
-      if (q.total !== p.total || !available(p))
+    return transaction(async () => {
+      const q = await quote(p);
+      if (q.total !== p.total || !(await available(p)))
         return fail("Price or availability changed. Review again.", 409);
       const bid = randomUUID();
-      run(
+      await run(
         "INSERT INTO bookings(id,owner,service,artist,date,time,details,total,deposit) VALUES(?,?,?,?,?,?,?,?,?)",
         bid,
         email,
@@ -192,29 +201,33 @@ async function handle(req: NextRequest) {
         q.total,
         q.deposit,
       );
-      save("history", email, { bid, q, terms: true });
+      await save("history", email, { bid, q, terms: true });
       return json({ id: bid }, 201);
     });
   }
   if (path === "customer/bookings" && get)
-    return json(all("SELECT * FROM bookings WHERE owner=?", email));
+    return json(await all("SELECT * FROM bookings WHERE owner=?", email));
   if (group === "bookings" && id) {
-    const b = one("SELECT * FROM bookings WHERE id=? AND owner=?", id, email);
+    const b = await one(
+      "SELECT * FROM bookings WHERE id=? AND owner=?",
+      id,
+      email,
+    );
     if (!b) return fail("Unknown booking", 404);
     if (get) return json(b);
     if (post && ["cancel", "reschedule"].includes(act)) {
       if (
         b.paid ||
         b.status === "Cancelled" ||
-        one("SELECT id FROM orders WHERE booking=?", id)
+        (await one("SELECT id FROM orders WHERE booking=?", id))
       )
         return fail("Contact the studio for this change", 409);
       if (act === "cancel")
-        run("UPDATE bookings SET status='Cancelled' WHERE id=?", id);
+        await run("UPDATE bookings SET status='Cancelled' WHERE id=?", id);
       else {
         const p = slot.parse(body);
-        if (!available(p)) return fail("Slot unavailable", 409);
-        run(
+        if (!(await available(p))) return fail("Slot unavailable", 409);
+        await run(
           "UPDATE bookings SET artist=?,date=?,time=?,status='Requested' WHERE id=?",
           p.artist,
           p.date,
@@ -222,7 +235,7 @@ async function handle(req: NextRequest) {
           id,
         );
       }
-      save("history", email, { id, act });
+      await save("history", email, { id, act });
       return json({ ok: true });
     }
   }
@@ -230,14 +243,16 @@ async function handle(req: NextRequest) {
     group === "customer" &&
     ["looks", "plans", "courses", "boards"].includes(id)
   ) {
-    if (get) return json(records(id, email));
+    if (get) return json(await records(id, email));
     if (req.method === "DELETE" && act)
       return json({
-        removed: run(
-          "DELETE FROM records WHERE owner=? AND kind=? AND id=?",
-          email,
-          id,
-          act,
+        removed: (
+          await run(
+            "DELETE FROM records WHERE owner=? AND kind=? AND id=?",
+            email,
+            id,
+            act,
+          )
         ).changes,
       });
     if (post) {
@@ -250,42 +265,42 @@ async function handle(req: NextRequest) {
         .parse(body);
       if (id === "courses") {
         if (!courses.includes(item.name)) return fail("Unknown course");
-        run(
+        await run(
           "DELETE FROM records WHERE kind=? AND owner=? AND json_extract(data,'$.name')=?",
           id,
           email,
           item.name,
         );
       }
-      return json({ id: save(id, email, item) });
+      return json({ id: await save(id, email, item) });
     }
   }
   if (path === "account" && req.method === "DELETE")
-    return transaction(() => {
+    return transaction(async () => {
       if (
-        one(
+        await one(
           "SELECT id FROM bookings WHERE owner=? AND status!='Cancelled'",
           email,
         )
       )
         return fail("Resolve active bookings first", 409);
-      run("DELETE FROM records WHERE owner=?", email);
-      run("DELETE FROM bookings WHERE owner=?", email);
-      run("DELETE FROM users WHERE email=?", email);
+      await run("DELETE FROM records WHERE owner=?", email);
+      await run("DELETE FROM bookings WHERE owner=?", email);
+      await run("DELETE FROM users WHERE email=?", email);
       return json({ ok: true });
     });
   if (path === "artist/blocks" && post && user?.role === "artist") {
     const p = slot.parse(body);
-    if (p.artist !== user.artist || !available(p))
+    if (p.artist !== user.artist || !(await available(p)))
       return fail("Unavailable", 409);
-    return json({ id: save("blocks", email, p) });
+    return json({ id: await save("blocks", email, p) });
   }
   if (
     path === "artist/blocks" &&
     req.method === "DELETE" &&
     user?.role === "artist"
   ) {
-    run(
+    await run(
       "DELETE FROM records WHERE owner=? AND kind='blocks' AND id=?",
       email,
       label.parse(body),
@@ -302,9 +317,13 @@ async function handle(req: NextRequest) {
             amount: z.number().int().min(1).max(1000000),
           })
           .parse(body);
-        if (!catalog().some((s) => s.id === p.service))
+        if (!(await catalog()).some((s) => s.id === p.service))
           return fail("Unknown service");
-        run("INSERT OR REPLACE INTO prices VALUES(?,?)", p.service, p.amount);
+        await run(
+          "INSERT OR REPLACE INTO prices VALUES(?,?)",
+          p.service,
+          p.amount,
+        );
       } else if (id === "leads") {
         const p = z
           .object({
@@ -320,13 +339,13 @@ async function handle(req: NextRequest) {
             ]),
           })
           .parse(body);
-        run(
+        await run(
           "UPDATE records SET data=json_set(data,'$.stage',?) WHERE kind='leads' AND id=?",
           p.stage,
           p.id,
         );
       } else if (id === "bookings") {
-        run(
+        await run(
           "UPDATE bookings SET status='Confirmed' WHERE id=? AND status='Requested'",
           label.parse(body),
         );
@@ -340,9 +359,9 @@ async function handle(req: NextRequest) {
           .parse(body);
         if (!looks.map(slug).includes(p.name))
           return fail("Unknown collection");
-        save(id, email, p);
+        await save(id, email, p);
       } else if (id === "inventory")
-        save(
+        await save(
           id,
           email,
           z
@@ -354,12 +373,16 @@ async function handle(req: NextRequest) {
             .parse(body),
         );
       else return fail("Unknown module", 404);
-      save("audit", email, { action: id });
+      await save("audit", email, { action: id });
       return json({ ok: true });
     }
     if (req.method === "DELETE" && ["inventory", "portfolio"].includes(id)) {
-      run("DELETE FROM records WHERE kind=? AND id=?", id, label.parse(body));
-      save("audit", email, { removed: id });
+      await run(
+        "DELETE FROM records WHERE kind=? AND id=?",
+        id,
+        label.parse(body),
+      );
+      await save("audit", email, { removed: id });
       return json({ ok: true });
     }
   }
@@ -419,16 +442,17 @@ async function handle(req: NextRequest) {
       !env.RAZORPAY_WEBHOOK_SECRET
     )
       return fail("Test checkout offline", 503);
+    const { default: Razorpay } = await import("razorpay");
     const gateway = new Razorpay({ key_id: key, key_secret: secret });
     if (id === "order") {
       const p = z.object({ id: label, full: z.boolean() }).parse(body);
-      const b = one(
+      const b = await one(
         "SELECT * FROM bookings WHERE id=? AND owner=? AND status!='Cancelled'",
         p.id,
         email,
       );
       if (!b || b.paid === b.total) return fail("No balance");
-      const prev = one(
+      const prev = await one(
         "SELECT * FROM orders WHERE booking=? AND payment IS NULL",
         p.id,
       );
@@ -441,7 +465,7 @@ async function handle(req: NextRequest) {
         currency: "INR",
         receipt: p.id,
       });
-      const inserted = run(
+      const inserted = await run(
         "INSERT INTO orders(id,booking,amount) SELECT ?,id,? FROM bookings WHERE id=? AND status!='Cancelled'",
         order.id,
         amount,
@@ -472,11 +496,11 @@ async function handle(req: NextRequest) {
           .parse(body).payload.payment.entity.id;
     if (verify) {
       if (
-        !one(
+        !(await one(
           "SELECT o.id FROM orders o JOIN bookings b ON b.id=o.booking WHERE o.id=? AND owner=?",
           verify.razorpay_order_id,
           email,
-        ) ||
+        )) ||
         !equal(
           sign(secret, verify.razorpay_order_id + "|" + payment),
           verify.razorpay_signature,
@@ -488,7 +512,7 @@ async function handle(req: NextRequest) {
     if (
       paid.id !== payment ||
       (verify && paid.order_id !== verify.razorpay_order_id) ||
-      !reconcileCapture(db(), paid)
+      !(await reconcileCapture(await db(), paid))
     )
       return fail("Capture not verified", 409);
     return json({ verified: true });

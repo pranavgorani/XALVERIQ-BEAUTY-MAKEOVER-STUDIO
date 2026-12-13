@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { brand, labs, slug, looks, services } from "./catalog";
 import dynamic from "next/dynamic";
-const Scene = dynamic(() => import("./Scene"), {
+export const Scene = dynamic(() => import("./Scene"), {
   ssr: false,
   loading: () => <p>Loading the collection…</p>,
 });

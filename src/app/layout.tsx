@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/studio/site";
 import Link from "next/link";
 import "@fontsource/cormorant-garamond/latin-500.css";
 import "@fontsource/cormorant-garamond/latin-500-italic.css";
@@ -15,9 +16,7 @@ export const metadata = {
   robots: { index: false },
   openGraph: { images: ["/bride.webp"] },
   twitter: { card: "summary_large_image" },
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-  ),
+  metadataBase: new URL(siteOrigin()),
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

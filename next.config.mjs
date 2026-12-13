@@ -1,6 +1,8 @@
 export default {
-  distDir: ".studio-next",
-  serverExternalPackages: ["razorpay"],
+  ...(process.platform === "win32" && !process.env.VERCEL
+    ? { distDir: ".studio-next" }
+    : {}),
+  serverExternalPackages: ["razorpay", "@libsql/client", "libsql"],
   async headers() {
     return [
       {

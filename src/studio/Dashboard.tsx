@@ -2,7 +2,7 @@ import Link from "next/link";
 import { all, records, catalog } from "./db";
 import { menus, Booking, money, artists } from "./catalog";
 import { Manage, Action, Print } from "./Forms";
-export default function Dashboard({
+export default async function Dashboard({
   group,
   tab,
   email,
@@ -15,21 +15,21 @@ export default function Dashboard({
 }) {
   const admin = group === "admin",
     staff = group === "artist-dashboard";
-  const rows = all(
+  const rows = (await all(
     "SELECT * FROM bookings" +
       (admin ? "" : staff ? " WHERE artist=?" : " WHERE owner=?") +
       " ORDER BY date,time",
     ...(admin ? [] : [staff ? artist : email]),
-  ) as unknown as Booking[];
-  const leads = admin ? records("leads") : [];
+  )) as unknown as Booking[];
+  const leads = admin ? await records("leads") : [];
   const total = rows.reduce((a, b) => a + b.paid, 0),
     due = rows.reduce(
       (a, b) => a + (b.status === "Cancelled" ? 0 : b.total - b.paid),
       0,
     );
-  function content() {
+  async function content() {
     if (tab === "payments" || tab === "invoices" || tab === "earnings") {
-      const payments = all(
+      const payments = await all(
         "SELECT o.*,b.artist,b.service,b.owner,b.date FROM orders o JOIN bookings b ON b.id=o.booking WHERE o.payment IS NOT NULL" +
           (admin ? "" : staff ? " AND b.artist=?" : " AND b.owner=?"),
         ...(admin ? [] : [staff ? artist : email]),
@@ -67,7 +67,8 @@ export default function Dashboard({
         </>
       );
     }
-    if (tab === "services") return <Manage mode="services" list={catalog()} />;
+    if (tab === "services")
+      return <Manage mode="services" list={await catalog()} />;
     if (tab === "leads")
       return leads.length ? (
         leads.map((r) => (
@@ -102,12 +103,14 @@ export default function Dashboard({
     if (tab === "customers")
       return (
         <>
-          {all("SELECT email FROM users WHERE role='customer'").map((u) => (
-            <p key={String(u.email)}>
-              {String(u.email)} ·{" "}
-              {rows.filter((r) => r.owner === u.email).length} appointments
-            </p>
-          ))}
+          {(await all("SELECT email FROM users WHERE role='customer'")).map(
+            (u) => (
+              <p key={String(u.email)}>
+                {String(u.email)} ·{" "}
+                {rows.filter((r) => r.owner === u.email).length} appointments
+              </p>
+            ),
+          )}
         </>
       );
     if (tab === "artists")
@@ -197,8 +200,8 @@ export default function Dashboard({
           {staff && tab === "calendar" && (
             <Manage mode="blocks" artist={artist} />
           )}
-          {kinds.map((k) => {
-            const data = records(
+          {kinds.map(async (k) => {
+            const data = await records(
               k,
               admin || k === "portfolio" ? undefined : email,
             );
@@ -294,7 +297,7 @@ export default function Dashboard({
         {rows.length} appointments · {money(total)} received · {money(due)}{" "}
         outstanding
       </p>
-      {content()}
+      {await content()}
     </>
   );
 }
