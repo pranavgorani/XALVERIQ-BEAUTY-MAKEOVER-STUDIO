@@ -42,3 +42,6 @@ Next.js 16 App Router, React 19, strict TypeScript, CSS, Three.js, MediaPipe Fac
 - Use only Razorpay sandbox credentials in RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET. Configure payment.captured for /api/webhooks/razorpay in an isolated HTTPS test environment. No live mode. [API guide](API_DOCUMENTATION.md).
 - WhatsApp, mail and Google Calendar credentials are reserved. No outbound workflows run. ICS export is local.
 - [Database](DATABASE_SCHEMA.md) describes the separate PostgreSQL design. [Deployment](DEPLOYMENT.md) covers Git and hosting gates. Review [security](SECURITY.md) before sharing.
+
+## Repository
+[XALVERIQ-BEAUTY-MAKEOVER-STUDIO](https://github.com/pranavgorani/XALVERIQ-BEAUTY-MAKEOVER-STUDIO) ? main
