@@ -10,6 +10,9 @@ import {
   extras,
   slots,
   artists,
+  events,
+  looks,
+  slug,
 } from "./catalog";
 import { api, error } from "./client";
 export function Auth({
@@ -180,101 +183,681 @@ export function Scheduler({
     </>
   );
 }
+type DemoBookingResult = {
+  ok: boolean;
+  mode: string;
+  reference: string;
+  booking: {
+    fullName: string;
+    email: string;
+    phone: string;
+    eventType: string;
+    service: string;
+    look: string;
+    artist: string;
+    date: string;
+    time: string;
+    venue: string;
+    people: number;
+    events: number;
+    budget: string;
+    hairstyleRequired: boolean;
+    drapingRequired: boolean;
+    details: string;
+  };
+  estimate: Quote;
+};
+
+const EVENT_TYPES = [
+  "Bridal",
+  "Engagement",
+  "Reception",
+  "Party",
+  ...events.filter(
+    (e) => !["Engagement", "Wedding", "Reception"].includes(e),
+  ),
+  "Editorial",
+];
+
+const BUDGET_RANGES = [
+  "Under ₹10,000",
+  "₹10,000 – ₹25,000",
+  "₹25,000 – ₹50,000",
+  "₹50,000+",
+];
+
 export function Book({
   service,
   estimate = false,
   logged,
+  configured = true,
   artist,
+  look,
+  userEmail = "",
+  initialPeople = 1,
+  initialEvents = 1,
+  initialKm = 0,
+  initialExtras = [],
   list = services,
 }: {
   service?: string;
   estimate?: boolean;
   logged: boolean;
+  configured?: boolean;
   artist?: string;
+  look?: string;
+  userEmail?: string;
+  initialPeople?: number;
+  initialEvents?: number;
+  initialKm?: number;
+  initialExtras?: string[];
   list?: typeof services;
 }) {
   const router = useRouter();
   const [s, setS] = useState(
-      list.find((v) => v.id === service)?.id || "bridal",
-    ),
-    [slot, setSlot] = useState<Slot | null>(null),
-    [q, setQ] = useState<Quote>(),
-    [message, set] = useState(""),
-    [busy, wait] = useState(false);
+    list.find((v) => v.id === service)?.id || "bridal",
+  );
+  const [selectedLook, setSelectedLook] = useState(
+    looks.find((l) => slug(l) === look || l === look) || "",
+  );
+  const [preferredArtist, setPreferredArtist] = useState(
+    artists.includes(artist || "") ? artist! : "Any Available",
+  );
+  const [eventType, setEventType] = useState("Bridal");
+  const [people, setPeople] = useState(
+    Math.min(20, Math.max(1, initialPeople || 1)),
+  );
+  const [eventCount, setEventCount] = useState(
+    Math.min(10, Math.max(1, initialEvents || 1)),
+  );
+  const [km, setKm] = useState(Math.min(3000, Math.max(0, initialKm || 0)));
+  const [hairRequired, setHairRequired] = useState(
+    initialExtras.includes("Hair"),
+  );
+  const [drapingRequired, setDrapingRequired] = useState(
+    initialExtras.includes("Draping"),
+  );
+  const [selectedExtras, setSelectedExtras] = useState<string[]>(
+    initialExtras.filter((x) => !["Hair", "Draping"].includes(x)),
+  );
+  const [budget, setBudget] = useState(BUDGET_RANGES[1]);
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState(userEmail);
+  const [phone, setPhone] = useState("");
+  const [venue, setVenue] = useState("");
+  const [date, setDate] = useState("");
+  const [slotList, setSlotList] = useState<Slot[]>([]);
+  const [selectedTime, setSelectedTime] = useState("09:00");
+  const [slotMsg, setSlotMsg] = useState("");
+  const [details, setDetails] = useState("");
+
+  const [q, setQ] = useState<Quote>();
+  const [confirmed, setConfirmed] = useState<DemoBookingResult | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // Fetch available slots whenever date changes
+  useEffect(() => {
+    if (!date || estimate) return;
+    let active = true;
+    api<Slot[]>("availability?date=" + date)
+      .then((res) => {
+        if (!active) return;
+        setSlotList(res);
+        if (!res.length) {
+          setSlotMsg("No slots left on this date. Choose another date.");
+        } else {
+          setSlotMsg("");
+          const match =
+            preferredArtist !== "Any Available"
+              ? res.find((r) => r.artist === preferredArtist)
+              : res[0];
+          if (match) setSelectedTime(match.time);
+        }
+      })
+      .catch(() => {
+        if (active) setSlotList([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [date, estimate, preferredArtist]);
+
+  const allExtras = Array.from(
+    new Set([
+      ...selectedExtras,
+      ...(hairRequired ? ["Hair"] : []),
+      ...(drapingRequired ? ["Draping"] : []),
+    ]),
+  );
+
+  // Instant live preview calculation (mirrors server quote logic)
+  const activeService = list.find((v) => v.id === s) || list[0];
+  const count = people * eventCount;
+  const liveLines: Record<string, number> = {
+    [`${activeService.name} × ${count}`]: activeService.price * 100 * count,
+  };
+  for (const key of allExtras) {
+    if (key in extras) {
+      liveLines[key] =
+        extras[key as keyof typeof extras] * count * 100;
+    }
+  }
+  if (km > 0) liveLines.Travel = km * 2000;
+  const liveTotal = Object.values(liveLines).reduce((a, b) => a + b, 0);
+  const liveDeposit = Math.ceil(liveTotal * 0.25);
+
+  const estimatorHref =
+    "/ai-studio/price-estimator?service=" +
+    encodeURIComponent(s) +
+    "&people=" +
+    people +
+    "&events=" +
+    eventCount +
+    "&km=" +
+    km +
+    "&extras=" +
+    encodeURIComponent(allExtras.join(","));
+
+  const bookFromEstimateHref =
+    "/book?service=" +
+    encodeURIComponent(s) +
+    "&people=" +
+    people +
+    "&events=" +
+    eventCount +
+    "&km=" +
+    km +
+    "&extras=" +
+    encodeURIComponent(allExtras.join(","));
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
-    const p = {
-      service: s,
-      people: Number(f.get("people") || 1),
-      events: Number(f.get("events") || 1),
-      km: Number(f.get("km")),
-      extras: f.getAll("extras"),
-    };
-    wait(true);
-    set("");
+
+    if (estimate) {
+      setBusy(true);
+      setMessage("");
+      try {
+        const res = await api<Quote>("quotes", {
+          service: s,
+          people,
+          events: eventCount,
+          km,
+          extras: allExtras,
+        });
+        setQ(res);
+      } catch (err) {
+        setMessage(error(err));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    // Client-side validation for booking flow
+    if (fullName.trim().length < 2) {
+      setMessage("Please enter your full name.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setMessage("Please enter a valid email address.");
+      return;
+    }
+    if (!/^[+\d\s()-]{7,20}$/.test(phone.trim())) {
+      setMessage("Please enter a valid phone number (7–20 digits).");
+      return;
+    }
+    if (!date) {
+      setMessage("Please select an event date.");
+      return;
+    }
+    if (venue.trim().length < 2) {
+      setMessage("Please enter your venue or city/location.");
+      return;
+    }
+    if (!f.has("terms")) {
+      setMessage("Please accept the terms and cancellation policy.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+
     try {
-      if (q && !estimate) {
+      const assignedArtist =
+        preferredArtist === "Any Available"
+          ? slotList.find((sl) => sl.time === selectedTime)?.artist ||
+            artists[0]
+          : preferredArtist;
+
+      // If DB is ready, user is signed in, and it's a single-slot booking, record in the bookings ledger
+      if (
+        configured &&
+        logged &&
+        people === 1 &&
+        eventCount === 1 &&
+        preferredArtist !== "Any Available"
+      ) {
+        const quoteRes =
+          q ||
+          (await api<Quote>("quotes", {
+            service: s,
+            people: 1,
+            events: 1,
+            km,
+            extras: allExtras,
+          }));
+        const summaryDetails = [
+          `${fullName.trim()} (${phone.trim()})`,
+          `Event: ${eventType}`,
+          selectedLook ? `Look: ${selectedLook}` : "",
+          `Venue: ${venue.trim()}`,
+          `Budget: ${budget}`,
+          details.trim(),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+          .slice(0, 1200);
+
         const r = await api<{ id: string }>("bookings", {
-          ...p,
-          ...slot,
-          total: q.total,
-          details: f.get("details"),
-          terms: f.has("terms"),
+          service: s,
+          people: 1,
+          events: 1,
+          km,
+          extras: allExtras,
+          artist: assignedArtist,
+          date,
+          time: selectedTime,
+          total: quoteRes.total,
+          details: summaryDetails,
+          terms: true,
         });
         router.push("/booking-success?id=" + r.id);
-      } else setQ(await api<Quote>("quotes", p));
-    } catch (e) {
-      set(error(e));
-      setQ(undefined);
+        return;
+      }
+
+      // Demo-safe / guest / multi-person booking submission
+      const result = await api<DemoBookingResult>("demo-booking", {
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        eventType,
+        service: s,
+        look: selectedLook,
+        artist: preferredArtist,
+        date,
+        time: selectedTime,
+        venue: venue.trim(),
+        people,
+        events: eventCount,
+        budget,
+        hairstyleRequired: hairRequired,
+        drapingRequired,
+        extras: selectedExtras,
+        km,
+        details: details.trim(),
+        terms: true,
+      });
+      try {
+        const prev = JSON.parse(
+          localStorage.getItem("xalveriq_demo_bookings") || "[]",
+        );
+        localStorage.setItem(
+          "xalveriq_demo_bookings",
+          JSON.stringify([result, ...prev].slice(0, 10)),
+        );
+      } catch {
+        /* ignore */
+      }
+      setConfirmed(result);
+    } catch (err) {
+      setMessage(error(err));
     } finally {
-      wait(false);
+      setBusy(false);
     }
   }
+
+  if (confirmed) {
+    const b = confirmed.booking;
+    const est = confirmed.estimate;
+    const bookedService = list.find((v) => v.id === b.service);
+    return (
+      <div className="panel narrow">
+        <small className="kicker">
+          {confirmed.mode === "stored"
+            ? "Request Recorded · Studio CRM"
+            : "Demo Mode · Instant Confirmation"}
+        </small>
+        <h2>Appointment Request Confirmed</h2>
+        <p>
+          Reference <strong>{confirmed.reference}</strong> · Thank you,{" "}
+          <strong>{b.fullName}</strong>. Your booking brief has been validated
+          and logged.
+        </p>
+
+        <div className="notes-grid" style={{ margin: "20px 0" }}>
+          <div className="note-box">
+            <strong>Service & Look</strong>
+            <p>
+              {bookedService?.name || b.service}
+              {b.look ? ` · ${b.look}` : ""} ({b.eventType})
+            </p>
+          </div>
+          <div className="note-box">
+            <strong>Date, Time & Artist</strong>
+            <p>
+              {b.date} · {b.time} IST · {b.artist}
+            </p>
+          </div>
+          <div className="note-box">
+            <strong>Venue & Party Size</strong>
+            <p>
+              {b.venue} · {b.people} {b.people === 1 ? "person" : "people"} ·{" "}
+              {b.events} {b.events === 1 ? "event" : "events"}
+            </p>
+          </div>
+          <div className="note-box">
+            <strong>Styling Options & Budget</strong>
+            <p>
+              Hairstyling: {b.hairstyleRequired ? "Yes" : "No"} · Draping:{" "}
+              {b.drapingRequired ? "Yes" : "No"} · Budget: {b.budget}
+            </p>
+          </div>
+        </div>
+
+        <div className="panel" style={{ background: "#faf9f6", margin: "16px 0" }}>
+          <h3>Itemized Estimate Summary</h3>
+          {Object.entries(est.lines).map(([k, v]) => (
+            <div key={k} className="between">
+              <span>{k}</span>
+              <b>{money(v)}</b>
+            </div>
+          ))}
+          <div className="between">
+            <strong>Estimated Total</strong>
+            <strong>{money(est.total)}</strong>
+          </div>
+          <p>
+            Suggested Booking Deposit (25%): {money(est.deposit)} · Balance:{" "}
+            {money(est.total - est.deposit)}
+          </p>
+        </div>
+
+        <div className="row">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => window.print()}
+          >
+            Print Confirmation Summary
+          </button>
+          <button
+            type="button"
+            className="outline"
+            onClick={() => setConfirmed(null)}
+          >
+            Book Another Session
+          </button>
+          <Link prefetch={false} className="outline" href="/ai-studio">
+            Explore AI Beauty Lab ↗
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form
       onSubmit={submit}
       className="split"
-      onChange={(e) => {
-        if (e.target.getAttribute("name") !== "terms") setQ(undefined);
+      onChange={() => {
+        setQ(undefined);
       }}
     >
       <div>
-        <label>
-          Service
-          <select value={s} onChange={(e) => setS(e.target.value)}>
-            {list.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name} · {money(v.price * 100)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {estimate ? (
+        {!estimate && (
+          <div className="panel" style={{ marginTop: 0 }}>
+            <small className="kicker">
+              {configured && logged
+                ? "Studio Database Connected"
+                : "Interactive Booking · Demo-Safe Mode"}
+            </small>
+            <p style={{ margin: "8px 0 0" }}>
+              {configured && logged
+                ? "Signed-in single-slot requests are saved directly to your dashboard."
+                : "Complete your details below for instant validation, itemized pricing, and a booking confirmation summary."}
+            </p>
+          </div>
+        )}
+
+        {!estimate && (
           <>
-            {["people", "events"].map((key, i) => (
-              <label key={key}>
-                Number of {key}
+            <div className="two-col">
+              <label>
+                Full Name *
                 <input
-                  type="number"
-                  name={key}
-                  defaultValue="1"
-                  min="1"
-                  max={i ? 10 : 20}
+                  name="fullName"
+                  type="text"
                   required
+                  minLength={2}
+                  maxLength={120}
+                  placeholder="e.g. Ananya Deshmukh"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
                 />
               </label>
-            ))}
-          </>
-        ) : (
-          <>
-            <Scheduler pick={setSlot} artist={artist} />
+              <label>
+                Phone Number *
+                <input
+                  name="phone"
+                  type="tel"
+                  required
+                  placeholder="e.g. +91 98200 12345"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </label>
+            </div>
             <label>
-              Event, venue and preferred look
-              <textarea name="details" maxLength={1200} required />
+              Email Address *
+              <input
+                name="email"
+                type="email"
+                required
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </label>
           </>
         )}
+
+        <div className={estimate ? "" : "two-col"}>
+          {!estimate && (
+            <label>
+              Event Type *
+              <select
+                name="eventType"
+                value={eventType}
+                onChange={(e) => setEventType(e.target.value)}
+              >
+                {EVENT_TYPES.map((ev) => (
+                  <option key={ev} value={ev}>
+                    {ev}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Service *
+            <select value={s} onChange={(e) => setS(e.target.value)}>
+              {list.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name} · {money(v.price * 100)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {!estimate && (
+          <div className="two-col">
+            <label>
+              Preferred Makeover Look
+              <select
+                name="look"
+                value={selectedLook}
+                onChange={(e) => setSelectedLook(e.target.value)}
+              >
+                <option value="">Bespoke / Decide at Consultation</option>
+                {looks.map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Preferred Artist
+              <select
+                name="artist"
+                value={preferredArtist}
+                onChange={(e) => setPreferredArtist(e.target.value)}
+              >
+                <option value="Any Available">Any Available Artist</option>
+                {artists.map((a) => (
+                  <option key={a} value={a}>
+                    {a} · {a === "Mira" ? "Bridal Lead" : "Editorial Lead"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+
+        <div className="two-col">
+          <label>
+            Number of people
+            <input
+              type="number"
+              name="people"
+              value={people}
+              min="1"
+              max="20"
+              required
+              onChange={(e) => setPeople(Math.max(1, Number(e.target.value) || 1))}
+            />
+          </label>
+          <label>
+            Number of events
+            <input
+              type="number"
+              name="events"
+              value={eventCount}
+              min="1"
+              max="10"
+              required
+              onChange={(e) =>
+                setEventCount(Math.max(1, Number(e.target.value) || 1))
+              }
+            />
+          </label>
+        </div>
+
+        {!estimate && (
+          <>
+            <div className="two-col">
+              <label>
+                Event Date · Asia/Kolkata *
+                <input
+                  type="date"
+                  name="date"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </label>
+              <label>
+                Preferred Time Slot *
+                <select
+                  name="time"
+                  value={selectedTime}
+                  onChange={(e) => setSelectedTime(e.target.value)}
+                >
+                  {(slotList.length
+                    ? Array.from(new Set(slotList.map((sl) => sl.time)))
+                    : slots
+                  ).map((t) => (
+                    <option key={t} value={t}>
+                      {t} IST
+                    </option>
+                  ))}
+                  <option value="Flexible">Flexible Timing</option>
+                </select>
+              </label>
+            </div>
+            {slotMsg && <p role="status">{slotMsg}</p>}
+
+            <div className="two-col">
+              <label>
+                Venue or Location *
+                <input
+                  name="venue"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={200}
+                  placeholder="e.g. Taj Mahal Palace, Mumbai / Studio"
+                  value={venue}
+                  onChange={(e) => setVenue(e.target.value)}
+                />
+              </label>
+              <label>
+                Estimated Budget
+                <select
+                  name="budget"
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                >
+                  {BUDGET_RANGES.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="two-col">
+              <label>
+                Hairstyling Required?
+                <select
+                  name="hairstyleRequired"
+                  value={hairRequired ? "yes" : "no"}
+                  onChange={(e) => setHairRequired(e.target.value === "yes")}
+                >
+                  <option value="no">No — Makeup only</option>
+                  <option value="yes">Yes — Add Hairstyling (+₹2,000)</option>
+                </select>
+              </label>
+              <label>
+                Saree / Dupatta Draping Required?
+                <select
+                  name="drapingRequired"
+                  value={drapingRequired ? "yes" : "no"}
+                  onChange={(e) => setDrapingRequired(e.target.value === "yes")}
+                >
+                  <option value="no">No</option>
+                  <option value="yes">Yes — Add Draping (+₹1,500)</option>
+                </select>
+              </label>
+            </div>
+          </>
+        )}
+
         <label>
           Round trip travel in km · ₹20/km
           <input
@@ -282,81 +865,127 @@ export function Book({
             type="number"
             min="0"
             max="3000"
-            defaultValue="0"
+            value={km}
             required
+            onChange={(e) => setKm(Math.max(0, Number(e.target.value) || 0))}
           />
         </label>
+
         <h3>Personalize your package</h3>
-        {Object.entries(extras).map(([k, v]) => (
-          <label key={k}>
-            <input type="checkbox" name="extras" value={k} />
-            {k} · {money(v * 100)}
+        {(estimate
+          ? Object.entries(extras)
+          : Object.entries(extras).filter(
+              ([k]) => !["Hair", "Draping"].includes(k),
+            )
+        ).map(([k, v]) => {
+          const checked =
+            k === "Hair"
+              ? hairRequired
+              : k === "Draping"
+                ? drapingRequired
+                : selectedExtras.includes(k);
+          return (
+            <label key={k}>
+              <input
+                type="checkbox"
+                name="extras"
+                value={k}
+                checked={checked}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  if (k === "Hair") setHairRequired(on);
+                  else if (k === "Draping") setDrapingRequired(on);
+                  else
+                    setSelectedExtras((prev) =>
+                      on ? [...prev, k] : prev.filter((x) => x !== k),
+                    );
+                }}
+              />
+              {k} · {money(v * 100)}
+            </label>
+          );
+        })}
+
+        {!estimate && (
+          <label>
+            Additional Notes & Reference Brief
+            <textarea
+              name="details"
+              rows={3}
+              maxLength={1200}
+              placeholder="Share outfit colours, skin sensitivities, timing constraints, or trial preferences..."
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
           </label>
-        ))}
+        )}
       </div>
+
       <div className="panel">
         <small>Demonstration · INR</small>
         <h2>Your estimate</h2>
-        {q ? (
-          <>
-            {Object.entries(q.lines).map(([k, v]) => (
-              <div key={k} className="between">
-                {k}
-                <b>{money(v)}</b>
-              </div>
-            ))}
-            <h3>Total {money(q.total)}</h3>
-            <p>
-              Deposit {money(q.deposit)} · Balance {money(q.total - q.deposit)}
-            </p>
-            <p>
-              Valid until{" "}
-              {new Date(q.expires).toLocaleString("en-IN", {
-                timeZone: "Asia/Kolkata",
-              })}{" "}
-              IST
-            </p>
-            <button type="button" onClick={() => print()}>
-              Print / Save PDF ↗
-            </button>
-            {!estimate && logged && (
-              <label>
-                <input type="checkbox" name="terms" required />I accept the{" "}
-                <Link prefetch={false} target="_blank" href="/terms">
-                  terms
-                </Link>{" "}
-                and{" "}
-                <Link prefetch={false} target="_blank" href="/cancellation">
-                  cancellation policy
-                </Link>
-                .
-              </label>
-            )}
-          </>
-        ) : (
+        {Object.entries(q ? q.lines : liveLines).map(([k, v]) => (
+          <div key={k} className="between">
+            <span>{k}</span>
+            <b>{money(v)}</b>
+          </div>
+        ))}
+        <h3>Total {money(q ? q.total : liveTotal)}</h3>
+        <p>
+          Deposit {money(q ? q.deposit : liveDeposit)} · Balance{" "}
+          {money((q ? q.total : liveTotal) - (q ? q.deposit : liveDeposit))}
+        </p>
+        {q && (
           <p>
-            Review an itemized quote before requesting an appointment. Demo
-            prices exclude tax. Each booking reserves one artist for one person
-            and event.
+            Valid until{" "}
+            {new Date(q.expires).toLocaleString("en-IN", {
+              timeZone: "Asia/Kolkata",
+            })}{" "}
+            IST
           </p>
         )}
-        <div className="row">
-          {q && estimate ? (
-            <Link prefetch={false} className="btn" href={"/book?service=" + s}>
-              Book one appointment
+
+        {!estimate && (
+          <label>
+            <input type="checkbox" name="terms" required />I accept the{" "}
+            <Link prefetch={false} target="_blank" href="/terms">
+              terms
+            </Link>{" "}
+            and{" "}
+            <Link prefetch={false} target="_blank" href="/cancellation">
+              cancellation policy
             </Link>
-          ) : q && !logged ? (
-            <Link prefetch={false} className="btn" href="/login?next=book">
-              Sign in to book
-            </Link>
+            .
+          </label>
+        )}
+
+        <div className="row" style={{ marginTop: "14px" }}>
+          {estimate ? (
+            <>
+              <button className="btn" disabled={busy}>
+                {busy ? "Calculating…" : "Review quotation"}
+              </button>
+              <Link prefetch={false} className="outline" href={bookFromEstimateHref}>
+                Continue to Booking ↗
+              </Link>
+            </>
           ) : (
-            <button className="btn" disabled={busy}>
-              {q ? "Request manual confirmation" : "Review quotation"}
-            </button>
+            <>
+              <button className="btn" disabled={busy}>
+                {busy ? "Submitting…" : "Confirm Booking Request"}
+              </button>
+              <Link prefetch={false} className="outline" href={estimatorHref}>
+                Estimate your price ↗
+              </Link>
+            </>
           )}
-          <Link prefetch={false} href="/consultation">
-            Custom quote ↗
-          </Link>
+          <button
+            type="button"
+            className="outline"
+            onClick={() => print()}
+          >
+            Print / Save PDF
+          </button>
         </div>
         <p role="status" className="status">
           {message}

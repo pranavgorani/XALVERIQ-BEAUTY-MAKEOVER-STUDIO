@@ -1,10 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
   pages,
   artists,
-  looks,
   courses,
   menus,
   slug,
@@ -12,12 +12,14 @@ import {
   money,
   brand,
 } from "@/studio/catalog";
+import { getPortfolioLook } from "@/studio/looksData";
+import { SaveLookButton } from "@/studio/PortfolioClient";
 import { storageReady, session, catalog, one, records } from "@/studio/db";
 import { Auth, Book, Action, Appointment } from "@/studio/Forms";
-import { Gallery, ServiceCards, LabLinks, Cards, FAQ } from "@/studio/ui";
+import { Gallery, ServiceCards, LabLinks, Cards, FAQ, Scene } from "@/studio/ui";
 import Mirror, { Compare } from "@/studio/Mirror";
-import { Scene } from "@/studio/ui";
-import { Planner, StyleTool } from "@/studio/Tools";
+import { Planner, StyleTool, LocalBeautyConsultant } from "@/studio/Tools";
+import HairstyleStudio from "@/studio/HairstyleStudio";
 import Dashboard from "@/studio/Dashboard";
 type Props = {
   params: Promise<{ path: string[] }>;
@@ -128,18 +130,19 @@ export default async function Page({ params, searchParams }: Props) {
     />
   );
   async function content() {
-    if (
-      !configured &&
-      ["login", "register", "consultation", "contact", "book"].includes(g)
-    )
+    if (!configured && ["login", "register"].includes(g))
       return (
         <div className="panel">
-          <h2>Online reservations are unavailable</h2>
+          <h2>Account sign-in requires hosted storage</h2>
           <p>
-            Accounts, enquiries and scheduling need a hosted database. You can
-            still explore services and calculate an estimate.
+            Customer accounts and saved dashboards require a hosted database.
+            You can still explore all portfolios, AI Beauty Lab tools, price
+            estimates, and submit demo booking requests right away.
           </p>
-          {link("ai-studio/price-estimator", "Estimate your price")}
+          <div className="row">
+            {link("book", "Book appointment")}
+            {link("ai-studio/price-estimator", "Estimate your price")}
+          </div>
         </div>
       );
     if (Object.hasOwn(menus, g))
@@ -223,10 +226,17 @@ export default async function Page({ params, searchParams }: Props) {
       return (
         <Book
           logged={!!u}
+          configured={configured}
+          userEmail={email}
           list={list}
           estimate={g !== "book"}
           service={q.service}
           artist={q.artist}
+          look={q.look}
+          initialPeople={q.people ? Number(q.people) : 1}
+          initialEvents={q.events ? Number(q.events) : 1}
+          initialKm={q.km ? Number(q.km) : 0}
+          initialExtras={q.extras ? q.extras.split(",").filter(Boolean) : []}
         />
       );
     if (["booking", "checkout", "booking-success"].includes(g)) {
@@ -270,49 +280,101 @@ export default async function Page({ params, searchParams }: Props) {
         return (
           <>
             <p>
-              AI-generated visual references for styling briefs. These portraits
-              do not document actual weddings.
+              Curated bridal and editorial makeover concepts. Each look features
+              tailored makeup, hairstyling, jewellery, and draping notes.
             </p>
             <Gallery
+              logged={!!u}
               changes={Object.fromEntries(
                 edits.reverse().map((r) => [r.data.name, r.data.image]),
               )}
             />
           </>
         );
-      const i = looks.map(slug).indexOf(k),
-        edit = edits.find((r) => r.data.name === k)?.data;
+      const lookItem = getPortfolioLook(k);
+      const edit = edits.find((r) => r.data.name === k)?.data;
+      if (!lookItem) notFound();
+      const lookImg =
+        edit?.image !== undefined ? `/${edit.image}.webp` : lookItem.image;
+      const lipHex = lookItem.palette[0].hex.slice(1);
       return (
-        <div className="split">
-          {image(edit?.image ?? [0, 5, 3, 4, 0, 2, 1, 3, 4, 5][i])}
+        <div className="split portfolio-detail">
           <div>
-            <p>
-              {edit?.note ||
-                [
-                  "Antique gold accents, a defined red lip and a softly lined eye.",
-                  "A jasmine-wrapped braid with bronze shimmer and a berry stain.",
-                  "Rose tones, luminous skin and loose waves.",
-                  "Dramatic liner and a deep crimson lip.",
-                  "A warm red lip paired with a soft gold lid.",
-                  "A polished bronze eye and nude lip.",
-                  "Sheer tint, brushed brows and subtle peach.",
-                  "A soft pink flush and a luminous highlight.",
-                  "A graphic eye paired with a satin lip.",
-                  "Pinned waves, pearl accents and diffused rose.",
-                ][i]}
-            </p>
-            <div className="row">
-              {link("book?service=trial", "Plan a trial")}
-              {u ? (
-                <Action
-                  path="customer/looks"
-                  data={{ name: looks[i] }}
-                  text="Save favourite"
-                  to="/dashboard/saved-looks"
-                />
-              ) : (
-                link("login?next=" + p, "Sign in to save")
-              )}
+            <Image
+              src={lookImg}
+              alt={`${lookItem.title} portrait`}
+              width={860}
+              height={860}
+              unoptimized
+              className="look-detail-img"
+            />
+            <div className="palette-strip">
+              {lookItem.palette.map((sw) => (
+                <div key={sw.label} className="palette-chip">
+                  <span
+                    className="swatch"
+                    style={{ backgroundColor: sw.hex }}
+                  />
+                  <small>
+                    {sw.label} · {sw.hex}
+                  </small>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <small className="kicker">
+              {lookItem.category} · {lookItem.duration}
+            </small>
+            <p className="look-lead">{edit?.note || lookItem.description}</p>
+            <div className="tag-row" style={{ marginBottom: "18px" }}>
+              {lookItem.occasions.map((occ) => (
+                <span key={occ} className="tag-chip">
+                  {occ}
+                </span>
+              ))}
+            </div>
+            <div className="notes-grid">
+              <div className="note-box">
+                <strong>Makeup Notes</strong>
+                <p>{lookItem.makeupNotes}</p>
+              </div>
+              <div className="note-box">
+                <strong>Hairstyle Notes</strong>
+                <p>{lookItem.hairstyleNotes}</p>
+              </div>
+              <div className="note-box">
+                <strong>Jewellery Notes</strong>
+                <p>{lookItem.jewelryNotes}</p>
+              </div>
+              <div className="note-box">
+                <strong>Styling & Draping</strong>
+                <p>{lookItem.stylingNotes}</p>
+              </div>
+            </div>
+            <div className="row" style={{ marginTop: "22px" }}>
+              <Link
+                prefetch={false}
+                className="btn"
+                href={`/book?service=${lookItem.recommendedService}&look=${lookItem.slug}&artist=${lookItem.suggestedArtist}`}
+              >
+                Book This Look ↗
+              </Link>
+              <Link
+                prefetch={false}
+                className="outline"
+                href={`/ai-studio/virtual-makeup?lip=${lipHex}`}
+              >
+                Try This Look in AI Studio
+              </Link>
+              <SaveLookButton lookTitle={lookItem.title} logged={!!u} />
+              <Link
+                prefetch={false}
+                className="outline"
+                href="/ai-studio/look-comparison"
+              >
+                Compare Looks
+              </Link>
             </div>
           </div>
         </div>
@@ -387,16 +449,18 @@ export default async function Page({ params, searchParams }: Props) {
       return (
         <>
           <p>
-            Try the on-device mirror or explore local planning tools. AI advice
-            requires a configured provider and sign-in.
+            Explore interactive beauty intelligence: on-device virtual makeup,
+            live 3D beauty customization, hairstyle architecture, outfit colour
+            harmony, and wedding planning.
           </p>
-          <LabLinks />
+          <LabLinks detailed />
         </>
       );
     if (k === "virtual-makeup")
       return <Mirror lip={q.lip ? "#" + q.lip : undefined} />;
-    if (k === "look-comparison") return <Compare />;
+    if (k === "look-comparison") return <Compare detailed />;
     if (k === "3d-beauty") return <Scene />;
+    if (k === "hairstyle") return <HairstyleStudio />;
     if (k === "wedding-planner")
       return (
         <Planner
@@ -409,16 +473,11 @@ export default async function Page({ params, searchParams }: Props) {
     if (k === "beauty-consultant")
       return process.env.OPENAI_API_KEY &&
         process.env.AI_PROVIDER === "openai" &&
-        process.env.OPENAI_MODEL ? (
+        process.env.OPENAI_MODEL &&
+        u ? (
         <Auth mode="ai" />
       ) : (
-        <>
-          <p>
-            AI consultant offline. Use the local bridal guide or save an enquiry
-            for review.
-          </p>
-          {link("ai-studio/bridal-look", "Open bridal guide")}
-        </>
+        <LocalBeautyConsultant />
       );
     return <StyleTool mode={k} />;
   }

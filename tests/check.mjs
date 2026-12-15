@@ -215,20 +215,72 @@ try {
   await page.getByText("Review quotation").click();
   await page.getByText(/Deposit ₹/).waitFor();
   console.log("PASS home to quote");
+  await page.setViewportSize({ width: 1440, height: 930 });
+  await go("/portfolio");
+  assert.equal(await page.locator(".look-card").count(), 10);
+  await page.getByRole("button", { name: "Regional Heritage" }).click();
+  assert.equal(await page.locator(".look-card").count(), 3);
+  await page.getByRole("button", { name: "Quick Preview" }).first().click();
+  await page.locator("dialog.look-dialog[open]").waitFor();
+  await page.getByRole("button", { name: "Close preview" }).click();
+  await go("/portfolio/royal-maharashtrian");
+  await page.getByText("Makeup Notes").waitFor();
+  console.log("PASS portfolio filtering, quick preview, and look detail page");
+
+  await go("/ai-studio/hairstyle");
+  await page.getByRole("button", { name: "Hollywood Waves" }).click();
+  await page.locator(".hairstyle-preview h2", { hasText: "Hollywood Waves" }).waitFor();
+  await page.getByLabel("Natural Hair Length").selectOption("Short");
+  await page.getByText(/Extension\/Padding Suggested/).waitFor();
+  console.log("PASS hairstyle live model preview and controls");
+
   await go("/register?next=book");
   await page.getByLabel("Email").fill("chrome@example.test");
   await page.getByLabel(/Password/).fill(crypto.randomUUID());
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL("**/book");
-  await page.locator("input[type=date]").fill("2036-08-16");
-  await page.locator("select").nth(1).selectOption({ index: 1 });
-  await page.locator("textarea").fill("Sample event");
-  await page.getByText("Review quotation").click();
+  await page.locator("input[name=fullName]").fill("Ananya Demo");
+  await page.locator("input[name=phone]").fill("+91 98200 12345");
+  await page.locator("select[name=artist]").selectOption("Mira");
+  await page.locator("input[name=date]").fill("2036-08-16");
+  await page.locator("input[name=venue]").fill("Taj Lands End, Mumbai");
+  await page.locator("textarea[name=details]").fill("Sample event");
   await page.locator("input[name=terms]").check();
-  await page.getByText("Request manual confirmation").click();
+  await page.getByRole("button", { name: "Confirm Booking Request" }).click();
   await page.waitForURL("**/booking-success?*");
   await page.getByText(/Reference /).waitFor();
-  console.log("PASS browser registration to booking");
+
+  // Also verify demo-booking endpoint directly
+  const demoRes = await fetch(url + "/api/demo-booking", {
+    method: "POST",
+    headers: { origin: url, "content-type": "application/json" },
+    body: JSON.stringify({
+      fullName: "Riya Guest",
+      email: "riya@example.test",
+      phone: "+91 98111 22233",
+      eventType: "Reception",
+      service: "bridal",
+      look: "Editorial Luxury",
+      artist: "Any Available",
+      date: "2036-09-10",
+      time: "17:00",
+      venue: "Pune",
+      budget: "₹25,000 – ₹50,000",
+      hairstyleRequired: true,
+      drapingRequired: true,
+      people: 2,
+      events: 1,
+      km: 15,
+      extras: [],
+      details: "Reception group booking",
+      terms: true,
+    }),
+  });
+  assert.equal(demoRes.status, 201);
+  const demoJson = await demoRes.json();
+  assert.ok(demoJson.reference.startsWith("XLV-20360910-"));
+  console.log("PASS browser registration to booking and demo-booking API");
+
   await go("/ai-studio/virtual-makeup");
   await page.locator("#portrait").setInputFiles("public/1.webp");
   await page.getByText(/Face detected ·/).waitFor({ timeout: 30000 });
@@ -258,13 +310,20 @@ try {
   await page.locator("#clear").click();
   await page.getByText(/Face detected ·/).waitFor();
   console.log("PASS face, tint, camera denial and reset");
+
   await go("/ai-studio/outfit-matching");
   await page.locator("input[type=file]").setInputFiles("public/0.webp");
   await page.getByText(/Colour sampled/).waitFor();
   await page.getByText("Try lip colour").waitFor();
+
+  await go("/ai-studio/beauty-consultant");
+  await page.getByText("Ask the Studio Consultant").waitFor();
+
   await go("/ai-studio/3d-beauty");
   await page.locator(".scene canvas").waitFor();
-  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: "Atelier Cosmetics Set" }).click();
+  await page.getByRole("button", { name: "Matte", exact: true }).click();
+  await page.waitForTimeout(500);
   await page.screenshot({ path: "test-output/3d.jpg" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -275,7 +334,7 @@ try {
   });
   await go("/ai-studio/3d-beauty");
   await page.getByText(/WebGL unavailable/).waitFor();
-  console.log("PASS outfit extraction, WebGL and mobile fallback");
+  console.log("PASS outfit extraction, consultant, 3D modes, WebGL and mobile fallback");
 } finally {
   await browser?.close();
   db?.close();

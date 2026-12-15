@@ -82,7 +82,13 @@ async function handle(req: NextRequest) {
   const token = req.cookies.get("studio")?.value || "";
   if (
     !storageReady() &&
-    !((path === "catalog" && get) || (path === "quotes" && post))
+    !(
+      (path === "catalog" && get) ||
+      (path === "quotes" && post) ||
+      (path === "availability" && get) ||
+      (path === "demo-booking" && post) ||
+      (path === "consultation" && post)
+    )
   )
     return fail(
       "Accounts and reservations require hosted database configuration.",
@@ -144,6 +150,16 @@ async function handle(req: NextRequest) {
   if (path === "catalog" && get) return json(await catalog());
   if (path === "availability" && get) {
     const date = z.string().date().parse(req.nextUrl.searchParams.get("date"));
+    if (!storageReady()) {
+      return json(
+        artists
+          .flatMap((artist) => slots.map((time) => ({ artist, time, date })))
+          .filter(
+            ({ time }) =>
+              Date.parse(date + "T" + time + ":00+05:30") > Date.now(),
+          ),
+      );
+    }
     return json(
       artists
         .flatMap((artist) => slots.map((time) => ({ artist, time, date })))
@@ -158,9 +174,77 @@ async function handle(req: NextRequest) {
     const lead = z
       .object({ email: emailSchema, details: label, consent: z.literal(true) })
       .parse(body);
+    if (!storageReady()) {
+      return json({
+        id: "demo-" + randomUUID().slice(0, 8),
+        mode: "demo",
+      });
+    }
     return json({
       id: await save("leads", email || "guest", { ...lead, stage: "New" }),
+      mode: "stored",
     });
+  }
+  if (path === "demo-booking" && post) {
+    const bookingSchema = options.extend({
+      fullName: z.string().trim().min(2).max(120),
+      email: emailSchema,
+      phone: z
+        .string()
+        .trim()
+        .regex(/^[+\d\s()-]{7,20}$/, "Enter a valid phone number"),
+      eventType: z.string().trim().min(2).max(60),
+      look: z.string().trim().max(120).optional().default(""),
+      artist: z.string().trim().min(2).max(60),
+      date: z.string().date(),
+      time: z.string().trim().min(2).max(40),
+      venue: z.string().trim().min(2).max(200),
+      budget: z.string().trim().max(80).optional().default(""),
+      hairstyleRequired: z.boolean().default(false),
+      drapingRequired: z.boolean().default(false),
+      details: z.string().trim().max(1200).optional().default(""),
+      terms: z.literal(true),
+    });
+    const p = bookingSchema.parse(body);
+    const mergedExtras = Array.from(
+      new Set([
+        ...p.extras,
+        ...(p.hairstyleRequired ? (["Hair"] as const) : []),
+        ...(p.drapingRequired ? (["Draping"] as const) : []),
+      ]),
+    );
+    const estimate = await quote({
+      service: p.service,
+      people: p.people,
+      events: p.events,
+      km: p.km,
+      extras: mergedExtras,
+    });
+    const reference =
+      "XLV-" +
+      p.date.replaceAll("-", "") +
+      "-" +
+      randomUUID().slice(0, 6).toUpperCase();
+    const record = {
+      reference,
+      ...p,
+      extras: mergedExtras,
+      estimate,
+      createdAt: new Date().toISOString(),
+    };
+    if (storageReady()) {
+      await save("demo_bookings", email || p.email, record);
+    }
+    return json(
+      {
+        ok: true,
+        mode: storageReady() ? "stored" : "demo",
+        reference,
+        booking: record,
+        estimate,
+      },
+      201,
+    );
   }
   if (!user && !hook) return fail("Sign in required", 401);
   if (group === "quotes" && get) {

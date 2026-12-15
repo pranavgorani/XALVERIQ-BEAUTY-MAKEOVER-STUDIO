@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import type {
@@ -6,6 +7,7 @@ import type {
   NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
 import { api, error, download } from "./client";
+import { portfolioLooks } from "./looksData";
 const shades = [
   "#ad183d",
   "#6c1632",
@@ -14,60 +16,149 @@ const shades = [
   "#b56277",
   "#902161",
 ];
-export function Compare() {
+export function Compare({ detailed = false }: { detailed?: boolean }) {
   const ref = useRef<HTMLDivElement>(null),
     [cut, set] = useState(48),
-    [color, tint] = useState(shades[0]);
+    [color, tint] = useState(shades[0]),
+    [leftSlug, setLeftSlug] = useState(portfolioLooks[0].slug),
+    [rightSlug, setRightSlug] = useState(portfolioLooks[6].slug);
+
+  const lookA =
+    portfolioLooks.find((l) => l.slug === leftSlug) || portfolioLooks[0];
+  const lookB =
+    portfolioLooks.find((l) => l.slug === rightSlug) || portfolioLooks[6];
+
   return (
-    <div ref={ref} className="panel">
-      <small>Original / lip colour · AI demo</small>
-      <svg
-        viewBox="0 0 1536 1024"
-        width="100%"
-        role="img"
-        aria-label="Compare lip colours on a generated portrait"
-      >
-        <image href="/bride.webp" width="1536" height="1024" />
-        <clipPath id="right">
-          <rect x={cut * 15.36} width="1536" height="1024" />
-        </clipPath>
-        <path
-          clipPath="url(#right)"
-          style={{ mixBlendMode: "multiply" }}
-          fill={color}
-          opacity=".82"
-          d="M623 588 Q645 555 678 566 Q701 544 737 569 L786 587 Q768 637 695 645 Q647 644 623 588"
-        />
-        <line
-          x1={cut * 15.36}
-          x2={cut * 15.36}
-          y2="1024"
-          stroke="white"
-          strokeWidth="5"
-        />
-      </svg>
-      <input
-        aria-label="Before and after"
-        type="range"
-        value={cut}
-        onChange={(e) => set(+e.target.value)}
-      />
-      <div className="row">
-        {shades.slice(0, 3).map((c, i) => (
-          <button key={c} onClick={() => tint(c)} aria-pressed={color === c}>
-            {["Bridal", "Evening", "Soft glam"][i]}
-          </button>
-        ))}
-        <button
-          onClick={() =>
-            document.fullscreenElement
-              ? document.exitFullscreen()
-              : ref.current?.requestFullscreen()
-          }
+    <div className={detailed ? "comparison-wrapper" : ""}>
+      <div ref={ref} className="panel">
+        <small>Original / lip colour · AI demo</small>
+        <svg
+          viewBox="0 0 1536 1024"
+          width="100%"
+          role="img"
+          aria-label="Compare lip colours on a generated portrait"
         >
-          Fullscreen ↗
-        </button>
+          <image href="/bride.webp" width="1536" height="1024" />
+          <clipPath id="right">
+            <rect x={cut * 15.36} width="1536" height="1024" />
+          </clipPath>
+          <path
+            clipPath="url(#right)"
+            style={{ mixBlendMode: "multiply" }}
+            fill={color}
+            opacity=".82"
+            d="M623 588 Q645 555 678 566 Q701 544 737 569 L786 587 Q768 637 695 645 Q647 644 623 588"
+          />
+          <line
+            x1={cut * 15.36}
+            x2={cut * 15.36}
+            y2="1024"
+            stroke="white"
+            strokeWidth="5"
+          />
+        </svg>
+        <input
+          aria-label="Before and after"
+          type="range"
+          value={cut}
+          onChange={(e) => set(+e.target.value)}
+        />
+        <div className="row">
+          {shades.slice(0, 3).map((c, i) => (
+            <button key={c} onClick={() => tint(c)} aria-pressed={color === c}>
+              {["Bridal", "Evening", "Soft glam"][i]}
+            </button>
+          ))}
+          <button
+            onClick={() =>
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : ref.current?.requestFullscreen()
+            }
+          >
+            Fullscreen ↗
+          </button>
+        </div>
       </div>
+
+      {detailed && (
+        <div className="panel" style={{ marginTop: "28px" }}>
+          <small className="kicker">Side-by-Side Concept Comparison</small>
+          <h2>Compare Two Bridal Styles</h2>
+          <div className="split" style={{ gap: "24px", marginTop: "16px" }}>
+            {[
+              { label: "Style A", value: leftSlug, set: setLeftSlug, look: lookA },
+              { label: "Style B", value: rightSlug, set: setRightSlug, look: lookB },
+            ].map((col) => (
+              <div key={col.label} className="compare-card">
+                <label>
+                  {col.label}
+                  <select
+                    value={col.value}
+                    onChange={(e) => col.set(e.target.value)}
+                  >
+                    {portfolioLooks.map((l) => (
+                      <option key={l.slug} value={l.slug}>
+                        {l.title} ({l.category})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Image
+                  src={col.look.image}
+                  alt={col.look.title}
+                  width={540}
+                  height={540}
+                  unoptimized
+                  className="look-modal-img"
+                />
+                <h3>{col.look.title}</h3>
+                <p>{col.look.subtitle}</p>
+                <div className="palette-strip">
+                  {col.look.palette.map((sw) => (
+                    <div key={sw.label} className="palette-chip">
+                      <span
+                        className="swatch"
+                        style={{ backgroundColor: sw.hex }}
+                      />
+                      <small>{sw.label}</small>
+                    </div>
+                  ))}
+                </div>
+                <p>
+                  <strong>Makeup:</strong> {col.look.makeupSummary}
+                </p>
+                <p>
+                  <strong>Hair:</strong> {col.look.hairstyleSummary}
+                </p>
+                <p>
+                  <strong>Jewellery:</strong> {col.look.jewelryNotes}
+                </p>
+                <p>
+                  <strong>Best For:</strong> {col.look.occasions.join(", ")} ·{" "}
+                  {col.look.duration}
+                </p>
+                <div className="row" style={{ marginTop: "12px" }}>
+                  <Link
+                    prefetch={false}
+                    className="btn"
+                    href={`/book?service=${col.look.recommendedService}&look=${col.look.slug}&artist=${col.look.suggestedArtist}`}
+                  >
+                    Book {col.look.title}
+                  </Link>
+                  <Link
+                    prefetch={false}
+                    className="outline"
+                    href={`/portfolio/${col.look.slug}`}
+                  >
+                    View Details ↗
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -371,6 +462,27 @@ export default function Mirror({ lip }: { lip?: string }) {
           Virtual makeup is an approximate visualization. Real-world appearance
           may vary.
         </p>
+        <div className="control-block">
+          <span className="control-label">Signature Look Presets</span>
+          <div className="filter-pills" style={{ marginTop: "6px" }}>
+            {portfolioLooks.slice(0, 4).map((lk) => (
+              <button
+                key={lk.slug}
+                type="button"
+                className="pill-btn"
+                onClick={() =>
+                  change({
+                    lip: lk.palette[0].hex,
+                    eyes: lk.palette[1].hex,
+                    blush: lk.palette[2].hex,
+                  })
+                }
+              >
+                {lk.title}
+              </button>
+            ))}
+          </div>
+        </div>
         <h3>Lip colour</h3>
         <div className="row">
           {shades.map((c) => (
