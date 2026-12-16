@@ -310,14 +310,14 @@ summary {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 32px 1.65vw;
 }
-.card div {
+.card > div {
   aspect-ratio: 0.91;
   background-size: cover;
   background-position: center;
   border-radius: 4px;
   transition: 0.4s;
 }
-.card:hover div {
+.card:hover > div {
   transform: translateY(-4px);
 }
 .tint {
@@ -667,7 +667,7 @@ dialog canvas {
   small {
     font-size: 10px;
   }
-  .card div {
+  .card > div {
     aspect-ratio: 0.8;
   }
   .subnav {
@@ -693,49 +693,107 @@ dialog canvas {
   display: block;
 }
 
-/* --- XALVERIQ Upgraded Studio Styles --- */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-.hero {
-  overflow: hidden;
-}
-.portrait-frame {
+/* --- XALVERIQ Full-Width Cinematic Bridal Hero --- */
+.hero.hero-cinematic {
   position: relative;
   width: 100%;
-  height: 100%;
+  height: clamp(600px, calc(100vh - 92px), 860px);
+  max-height: 85vh;
+  min-height: 580px;
+  padding: 56px 6% 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #f5ede2;
+  isolation: isolate;
+  overflow: hidden;
 }
-.portrait-img {
+.hero.hero-cinematic:before {
+  display: none;
+}
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #efe5d8;
+}
+.hero-slide-layer {
+  position: absolute;
+  inset: 0;
+  will-change: opacity, transform;
+}
+.hero-slide-img {
   object-fit: cover;
-  object-position: 50% 34%;
+}
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero-scrim.light {
+  background: linear-gradient(
+    96deg,
+    rgba(250, 246, 240, 0.92) 0%,
+    rgba(250, 246, 240, 0.74) 33%,
+    rgba(250, 246, 240, 0.22) 56%,
+    rgba(250, 246, 240, 0) 76%
+  );
+}
+.hero-scrim.warm {
+  background: linear-gradient(
+    96deg,
+    rgba(246, 239, 231, 0.94) 0%,
+    rgba(246, 239, 231, 0.76) 35%,
+    rgba(246, 239, 231, 0.24) 58%,
+    rgba(246, 239, 231, 0) 78%
+  );
+}
+.hero-foreground {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+}
+.hero.hero-cinematic .copy {
+  max-width: 640px;
+  margin-top: 0;
+}
+.hero.hero-cinematic h1 {
+  font-size: clamp(44px, 4.9vw, 88px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  margin: 16px 0 18px;
+}
+.hero.hero-cinematic p {
+  font-size: clamp(15px, 1.15vw, 20px);
+  max-width: 34ch;
+  margin: 0 0 28px;
+  color: #463c37;
 }
 .hero-atelier-card {
-  position: absolute;
-  right: 5%;
-  bottom: 16%;
+  position: relative;
+  right: auto;
+  bottom: auto;
   z-index: 2;
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 18px;
-  background: rgba(250, 249, 246, 0.86);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(184, 148, 100, 0.35);
-  border-radius: 999px;
-  box-shadow: 0 18px 40px rgba(41, 35, 33, 0.1);
+  padding: 14px 18px;
+  background: rgba(250, 249, 246, 0.88);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(184, 148, 100, 0.4);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px rgba(41, 35, 33, 0.12);
+  max-width: 360px;
+  flex-shrink: 0;
 }
 .atelier-orb-wrap {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -747,45 +805,131 @@ dialog canvas {
   border: 1px dashed #b28b54;
 }
 .atelier-lip-drop {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   box-shadow: 0 3px 10px rgba(41, 35, 33, 0.22);
 }
 .atelier-meta {
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 .atelier-meta small {
-  font-size: 9px;
+  font-size: 10px;
   color: var(--gold);
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
 }
 .atelier-meta strong {
   font-family: var(--serif);
-  font-size: 19px;
+  font-size: 21px;
   font-weight: 500;
   line-height: 1.1;
 }
 .atelier-dots {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   margin-top: 2px;
 }
-.atelier-link {
+.atelier-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.atelier-link,
+.atelier-3d-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: var(--ink);
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbbcab;
+  background: rgba(255, 255, 255, 0.72);
+}
+.atelier-link {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.atelier-link:hover {
+  background: #795333;
+  border-color: #795333;
+  color: #fff;
+}
+.atelier-3d-btn:hover {
+  border-color: var(--gold);
   color: var(--gold);
+}
+.hero-controls-bar {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 24px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.hero.hero-cinematic .slides {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(250, 249, 246, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(184, 148, 100, 0.3);
+  color: var(--ink);
+  text-shadow: none;
+}
+.hero.hero-cinematic .slides button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-color: #c2b3a3;
+  background: #fff;
+}
+.hero.hero-cinematic .slide-num {
+  width: auto;
+  background: none;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.hero.hero-cinematic .slide-track {
+  width: 88px;
+  height: 2px;
+  background: #dacbbc;
+  display: block;
+  transform: none;
+}
+.hero.hero-cinematic .slide-track b {
+  display: block;
+  height: 2px;
+  background: var(--gold);
+}
+.hero.hero-cinematic .credit {
+  position: static;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  font-size: 10px;
 }
 
 /* Filter Pills & Controls */
 .portfolio-controls {
   display: grid;
-  gap: 16px;
-  margin: 22px 0 30px;
+  gap: 14px;
+  margin: 20px 0 28px;
 }
 .search-field {
   margin: 0;
@@ -794,13 +938,14 @@ dialog canvas {
 .hair-grid-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 9px;
+  gap: 8px;
 }
 .pill-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
+  height: 34px;
+  padding: 0 14px;
   border: 1px solid #cbbcab;
   border-radius: 999px;
   background: #faf9f6;
@@ -809,6 +954,7 @@ dialog canvas {
   letter-spacing: 0.04em;
   color: var(--ink);
   transition: 0.2s;
+  white-space: nowrap;
 }
 .pill-btn:hover {
   border-color: var(--gold);
@@ -826,34 +972,46 @@ dialog canvas {
   color: #fff;
 }
 
-/* Portfolio Grid */
+/* Compact Image-Led Portfolio Grid */
 .portfolio-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px 24px;
+  gap: 24px;
+  align-items: stretch;
 }
 .look-card {
   display: flex;
   flex-direction: column;
   background: #fff;
-  border: 1px solid #eae2d8;
+  border: 1px solid #e8dfd5;
   border-radius: 6px;
   overflow: hidden;
-  transition: transform 0.28s, box-shadow 0.28s;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 .look-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 18px 38px rgba(41, 35, 33, 0.08);
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px rgba(41, 35, 33, 0.08);
 }
 .look-media {
   position: relative;
-  display: block;
+  width: 100%;
+  flex-shrink: 0;
 }
-.look-media > div {
-  aspect-ratio: 1;
-  background-size: cover;
-  background-position: center 22%;
-  border-radius: 0;
+.look-media-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #ede4d8;
+}
+.look-card-photo {
+  object-fit: cover;
+  object-position: 50% 20%;
+  transition: transform 0.55s ease;
+}
+.look-card:hover .look-card-photo {
+  transform: scale(1.03);
 }
 .look-badge {
   position: absolute;
@@ -861,35 +1019,46 @@ dialog canvas {
   left: 12px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(250, 249, 246, 0.9);
+  background: rgba(250, 249, 246, 0.92);
   backdrop-filter: blur(8px);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink);
 }
+.look-quick-trigger {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(41, 35, 33, 0.72);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.look-quick-trigger:hover {
+  background: var(--gold);
+  color: #fff;
+}
 .look-body {
-  padding: 18px 20px 20px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   flex: 1;
-}
-.look-body h3 {
-  margin: 0;
-  font-size: clamp(24px, 1.8vw, 32px);
-}
-.look-body h3 a {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 .look-palette {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 22px;
 }
 .mini-swatch {
   display: inline-block;
@@ -898,45 +1067,97 @@ dialog canvas {
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow: 0 0 0 1px #cbbcab;
+  flex-shrink: 0;
 }
 .look-duration {
   margin-left: auto;
   font-size: 11px;
   color: #6b5e55;
   font-weight: 600;
+  white-space: nowrap;
+}
+.look-body h3 {
+  margin: 0;
+  font-size: clamp(22px, 1.55vw, 27px);
+  line-height: 1.15;
+}
+.look-body h3 a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .look-sub {
   margin: 0;
   color: #6b5e55;
   font-size: 13px;
+  line-height: 1.45;
+}
+.look-specs {
+  display: grid;
+  gap: 4px;
 }
 .look-meta {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.45;
+  color: #3d3430;
 }
 .tag-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  margin-top: 4px;
 }
 .tag-chip {
-  display: inline-block;
-  padding: 3px 10px;
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   background: #f1e9df;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1;
   color: #5b4c42;
+  white-space: nowrap;
 }
 .look-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid #f0e8df;
+}
+.card-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid #cbbcab;
+  background: #faf9f6;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.card-action-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.card-action-btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.card-action-btn.primary:hover {
+  background: #795333;
+  border-color: #795333;
+  color: #fff;
 }
 
 /* Modal & Detail */
@@ -1176,22 +1397,44 @@ dialog canvas {
   border-radius: 6px;
 }
 
-@media (max-width: 1150px) {
+@media (max-width: 1024px) {
   .portfolio-grid,
   .lab-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
   }
   .studio-3d-layout,
   .hairstyle-studio {
     grid-template-columns: 100%;
   }
-  .hero-atelier-card {
-    bottom: 14%;
-    right: 4%;
+  .hero.hero-cinematic {
+    height: auto;
+    min-height: 540px;
+    padding: 44px 5% 84px;
+  }
+  .hero-scrim.light,
+  .hero-scrim.warm {
+    background: linear-gradient(
+      96deg,
+      rgba(250, 246, 240, 0.96) 0%,
+      rgba(250, 246, 240, 0.85) 42%,
+      rgba(250, 246, 240, 0.32) 66%,
+      rgba(250, 246, 240, 0) 86%
+    );
+  }
+  .hero-foreground {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .hero.hero-cinematic p {
+    max-width: 42ch;
+  }
+  .hero.hero-cinematic .row {
+    max-width: none;
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 680px) {
   .portfolio-grid,
   .lab-grid,
   .notes-grid,
@@ -1200,12 +1443,62 @@ dialog canvas {
   .moodboard-grid {
     grid-template-columns: 100%;
   }
+  .hero.hero-cinematic {
+    min-height: 0;
+    max-height: none;
+    height: auto;
+    padding: 345px 5% 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background: #faf6f0;
+  }
+  .hero-backdrop {
+    height: 425px;
+    bottom: auto;
+  }
+  .hero-slide-img {
+    object-position: 50% 10% !important;
+  }
+  .hero-scrim.light,
+  .hero-scrim.warm {
+    background: linear-gradient(
+      to top,
+      #faf6f0 0%,
+      rgba(250, 246, 240, 0.92) 22%,
+      rgba(250, 246, 240, 0.45) 42%,
+      rgba(250, 246, 240, 0) 64%
+    );
+  }
+  .hero.hero-cinematic h1 {
+    font-size: clamp(36px, 9.6vw, 48px);
+    margin: 12px 0;
+  }
+  .hero.hero-cinematic p {
+    max-width: 100%;
+    font-size: 14.5px;
+    margin-bottom: 18px;
+  }
+  .hero.hero-cinematic .row {
+    display: grid;
+    width: 100%;
+    max-width: none;
+  }
   .hero-atelier-card {
+    width: 100%;
+    max-width: 100%;
+    margin: 4px 0 0;
+  }
+  .hero-controls-bar {
     position: relative;
+    left: auto;
     right: auto;
     bottom: auto;
-    margin: 20px 0 0;
-    width: fit-content;
-    max-width: 100%;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .hero.hero-cinematic .credit {
+    color: #5b4c42;
+    text-shadow: none;
   }
 }

@@ -13,9 +13,15 @@ import {
   Sparkles,
   Box,
   ChevronDown,
+  Pause,
+  Play,
 } from "lucide-react";
 import { brand, slug, services } from "./catalog";
-import { beautyLabModules } from "./looksData";
+import {
+  beautyLabModules,
+  portfolioLooks,
+  HERO_SLIDESHOW_CONFIG,
+} from "./looksData";
 import { PortfolioGallery } from "./PortfolioClient";
 import dynamic from "next/dynamic";
 
@@ -86,231 +92,255 @@ export function Header() {
   );
 }
 
-const HERO_SLIDES = [
-  {
-    src: "/bride-1120.webp",
-    mobileSrc: "/bride-720.webp",
-    alt: "Minimal Bridal champagne shimmer and pearl beauty portrait",
-    tag: "Minimal Bridal",
-    shadeName: "Petal Rose Satin",
-    shadeHex: "#B2706B",
-    eyeHex: "#C8A488",
-    slug: "minimal-bridal",
-  },
-  {
-    src: "/portfolio/royal-maharashtrian.jpg",
-    mobileSrc: "/portfolio/royal-maharashtrian.jpg",
-    alt: "Royal Maharashtrian Paithani and chandrakor bridal beauty portrait",
-    tag: "Royal Maharashtrian",
-    shadeName: "Terracotta Velvet",
-    shadeHex: "#9E372A",
-    eyeHex: "#6F4E37",
-    slug: "royal-maharashtrian",
-  },
-  {
-    src: "/3.webp",
-    mobileSrc: "/3.webp",
-    alt: "Punjabi Glamour luminous rosy complexion and waves portrait",
-    tag: "Punjabi Glamour",
-    shadeName: "Rosewood Lustre",
-    shadeHex: "#A84E5A",
-    eyeHex: "#B98B7C",
-    slug: "punjabi-glamour",
-  },
-  {
-    src: "/4.webp",
-    mobileSrc: "/4.webp",
-    alt: "Editorial Luxury smoky kohl and velvet berry portrait",
-    tag: "Editorial Luxury",
-    shadeName: "Mulberry Couture",
-    shadeHex: "#6B2335",
-    eyeHex: "#3A2726",
-    slug: "editorial-luxury",
-  },
-];
+const formatSlideNum = (n: number) => String(n).padStart(2, "0");
 
 export function Hero() {
+  const slides = portfolioLooks;
   const [i, set] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [userPaused, setUserPaused] = useState(false);
+  const [hoverPaused, setHoverPaused] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
   const [show, toggle] = useState(false);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    if (paused || reduceMotion) return;
-    const id = window.setInterval(() => {
-      set((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 5600);
-    return () => window.clearInterval(id);
-  }, [paused, reduceMotion]);
+    const mq = window.matchMedia("(max-width: 768px)");
+    const sync = () => setIsMobile(mq.matches);
+    queueMicrotask(sync);
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
-  const activeSlide = HERO_SLIDES[i];
+  // Preload only the upcoming slide progressively
+  useEffect(() => {
+    const nextSlide = slides[(i + 1) % slides.length];
+    const src = isMobile
+      ? nextSlide.heroMobileImage
+      : nextSlide.heroDesktopImage;
+    const pre = new window.Image();
+    pre.src = src;
+  }, [i, isMobile, slides]);
+
+  const paused = userPaused || hoverPaused || Boolean(reduceMotion);
+
+  useEffect(() => {
+    if (paused) return;
+    let timer = 0;
+    const startTimer = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "hidden") return;
+      timer = window.setTimeout(() => {
+        set((prev) => (prev + 1) % slides.length);
+      }, HERO_SLIDESHOW_CONFIG.autoplayIntervalMs);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") window.clearTimeout(timer);
+      else startTimer();
+    };
+    startTimer();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [i, paused, slides.length]);
+
+  const goPrev = () => set((prev) => (prev + slides.length - 1) % slides.length);
+  const goNext = () => set((prev) => (prev + 1) % slides.length);
+
+  const activeSlide = slides[i];
+  const activeSrc = isMobile
+    ? activeSlide.heroMobileImage
+    : activeSlide.heroDesktopImage;
 
   return (
     <div
-      className="hero"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => {
-        setPaused(false);
-        setTilt({ x: 0, y: 0 });
+      className="hero hero-cinematic"
+      tabIndex={0}
+      aria-roledescription="carousel"
+      aria-label="Bridal collection slideshow"
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") goPrev();
+        else if (e.key === "ArrowRight") goNext();
       }}
-      onMouseMove={(e) => {
-        if (reduceMotion) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const nx = (e.clientX - rect.left) / rect.width - 0.5;
-        const ny = (e.clientY - rect.top) / rect.height - 0.5;
-        setTilt({ x: nx * 12, y: ny * 10 });
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null) return;
+        const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
+        touchStartX.current = null;
+        if (Math.abs(dx) > 40) {
+          if (dx > 0) goPrev();
+          else goNext();
+        }
       }}
     >
-      <div className="portrait">
-        <AnimatePresence mode="wait">
+      {/* Full-bleed background photography */}
+      <div className="hero-backdrop" aria-hidden="true">
+        <AnimatePresence mode="sync" initial={false}>
           <motion.div
-            key={activeSlide.src}
-            className="portrait-frame"
-            initial={reduceMotion ? false : { opacity: 0.25, scale: 1.035 }}
-            animate={{
-              opacity: 1,
-              scale: reduceMotion ? 1 : 1.0,
-              x: reduceMotion ? 0 : -tilt.x * 0.6,
-              y: reduceMotion ? 0 : -tilt.y * 0.5,
+            key={activeSlide.slug}
+            className="hero-slide-layer"
+            initial={reduceMotion ? false : { opacity: 0, scale: 1.04 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            transition={{
+              duration: reduceMotion
+                ? 0
+                : HERO_SLIDESHOW_CONFIG.transitionDuration,
+              ease: [0.22, 1, 0.36, 1],
             }}
-            exit={reduceMotion ? undefined : { opacity: 0.2 }}
-            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
           >
             <Image
-              alt={activeSlide.alt}
+              alt={`${activeSlide.title} — ${activeSlide.lookName}`}
               fill
               unoptimized
-              loading="eager"
-              fetchPriority="high"
-              src={activeSlide.src}
-              className="portrait-img"
+              loading={i === 0 ? "eager" : "lazy"}
+              fetchPriority={i === 0 ? "high" : "auto"}
+              src={activeSrc}
+              className="hero-slide-img"
+              style={{
+                objectPosition: isMobile
+                  ? activeSlide.cardFocalPoint
+                  : activeSlide.heroFocalPoint,
+              }}
             />
           </motion.div>
         </AnimatePresence>
+        <div
+          className={`hero-scrim ${activeSlide.heroTone === "warm" ? "warm" : "light"}`}
+        />
       </div>
 
-      <motion.div
-        className="copy"
-        initial={reduceMotion ? false : { opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <small className="kicker">Where Beauty Meets Intelligence</small>
-        <h1>
-          Beauty, Reimagined
-          <br />
-          by <em>Intelligence.</em>
-        </h1>
-        <p>
-          Experience personalized artistry, virtual beauty and unforgettable
-          transformations powered by AI.
-        </p>
-        <div className="row">
-          <Link prefetch={false} className="btn" href="/ai-studio">
-            <Sparkles size={18} />
-            Enter AI Beauty Studio
-          </Link>
-          <Link prefetch={false} className="outline" href="/portfolio">
-            Explore Bridal Collections <ArrowUpRight size={17} />
-          </Link>
-        </div>
-      </motion.div>
-
-      {/* Subtle floating luxury cosmetic vignette */}
-      <motion.div
-        className="hero-atelier-card"
-        animate={
-          reduceMotion
-            ? undefined
-            : {
-                y: [0, -7, 0],
-                x: tilt.x * 0.7,
-              }
-        }
-        transition={
-          reduceMotion
-            ? undefined
-            : {
-                y: { duration: 5.2, repeat: Infinity, ease: "easeInOut" },
-                x: { duration: 0.35, ease: "easeOut" },
-              }
-        }
-      >
-        <div className="atelier-orb-wrap" aria-hidden="true">
-          <motion.span
-            className="atelier-ring"
-            animate={reduceMotion ? undefined : { rotate: 360 }}
-            transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
-          />
-          <span
-            className="atelier-lip-drop"
-            style={{
-              background: `radial-gradient(circle at 30% 30%, #ffffff55, ${activeSlide.shadeHex})`,
-            }}
-          />
-        </div>
-        <div className="atelier-meta">
-          <small>{activeSlide.tag}</small>
-          <strong>{activeSlide.shadeName}</strong>
-          <div className="atelier-dots">
-            <span
-              className="mini-swatch"
-              style={{ background: activeSlide.shadeHex }}
-            />
-            <span
-              className="mini-swatch"
-              style={{ background: activeSlide.eyeHex }}
-            />
-            <Link
-              prefetch={false}
-              href={`/portfolio/${activeSlide.slug}`}
-              className="atelier-link"
-            >
-              View look ↗
+      {/* Stable editorial text overlay */}
+      <div className="hero-foreground">
+        <div className="copy">
+          <small className="kicker">Where Beauty Meets Intelligence</small>
+          <h1>
+            Beauty, Reimagined
+            <br />
+            by <em>Intelligence.</em>
+          </h1>
+          <p>
+            Experience personalized artistry, virtual beauty and unforgettable
+            transformations powered by AI.
+          </p>
+          <div className="row">
+            <Link prefetch={false} className="btn" href="/ai-studio">
+              <Sparkles size={18} />
+              Enter AI Beauty Studio
+            </Link>
+            <Link prefetch={false} className="outline" href="/portfolio">
+              Explore Bridal Collections <ArrowUpRight size={17} />
             </Link>
           </div>
         </div>
-      </motion.div>
 
-      <div className="slides">
-        <button
-          aria-label="Previous portrait"
-          onClick={() =>
-            set((i + HERO_SLIDES.length - 1) % HERO_SLIDES.length)
-          }
+        {/* Active collection floating card */}
+        <aside
+          className="hero-atelier-card"
+          aria-live="polite"
+          aria-label="Active bridal collection"
         >
-          <ArrowLeft />
-        </button>
-        0{i + 1}
-        <span>
-          <b style={{ width: ((i + 1) * 100) / HERO_SLIDES.length + "%" }} />
-        </span>
-        0{HERO_SLIDES.length}
-        <button
-          aria-label="Next portrait"
-          onClick={() => set((i + 1) % HERO_SLIDES.length)}
-        >
-          <ArrowRight />
-        </button>
+          <div className="atelier-orb-wrap" aria-hidden="true">
+            <motion.span
+              className="atelier-ring"
+              animate={reduceMotion ? undefined : { rotate: 360 }}
+              transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
+            />
+            <span
+              className="atelier-lip-drop"
+              style={{
+                background: `radial-gradient(circle at 30% 30%, #ffffff55, ${activeSlide.palette[0].hex})`,
+              }}
+            />
+          </div>
+          <div className="atelier-meta">
+            <small>{activeSlide.title}</small>
+            <strong>{activeSlide.lookName}</strong>
+            <div className="atelier-dots">
+              {activeSlide.palette.map((sw) => (
+                <span
+                  key={sw.label}
+                  className="mini-swatch"
+                  style={{ background: sw.hex }}
+                  title={`${sw.label}: ${sw.hex}`}
+                />
+              ))}
+            </div>
+            <div className="atelier-actions">
+              <Link
+                prefetch={false}
+                href={`/portfolio/${activeSlide.slug}`}
+                className="atelier-link"
+              >
+                View Look ↗
+              </Link>
+              <button
+                type="button"
+                className="atelier-3d-btn"
+                onClick={() => {
+                  toggle(true);
+                  modal.current?.showModal();
+                }}
+              >
+                <Box size={13} /> View in 3D
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
 
-      <button
-        className="glass"
-        onClick={() => {
-          toggle(true);
-          modal.current?.showModal();
-        }}
-      >
-        <Box size={19} /> View in 3D
-      </button>
-      <small className="credit">AI-generated demo</small>
+      {/* Bottom slideshow controls */}
+      <div className="hero-controls-bar">
+        <div className="slides">
+          <button
+            type="button"
+            aria-label="Previous collection slide"
+            onClick={goPrev}
+          >
+            <ArrowLeft />
+          </button>
+          <span className="slide-num">{formatSlideNum(i + 1)}</span>
+          <span className="slide-track" aria-hidden="true">
+            <b
+              style={{
+                width: `${((i + 1) * 100) / slides.length}%`,
+                transition: `width ${HERO_SLIDESHOW_CONFIG.transitionDuration}s ease`,
+              }}
+            />
+          </span>
+          <span className="slide-num">{formatSlideNum(slides.length)}</span>
+          <button
+            type="button"
+            aria-label="Next collection slide"
+            onClick={goNext}
+          >
+            <ArrowRight />
+          </button>
+          <button
+            type="button"
+            aria-label={userPaused ? "Play slideshow" : "Pause slideshow"}
+            aria-pressed={userPaused}
+            onClick={() => setUserPaused((p) => !p)}
+            title={userPaused ? "Resume slideshow" : "Pause slideshow"}
+          >
+            {userPaused ? <Play size={14} /> : <Pause size={14} />}
+          </button>
+        </div>
+        <small className="credit">AI-generated demo</small>
+      </div>
+
       <dialog ref={modal} onClose={() => toggle(false)}>
         <button aria-label="Close" onClick={() => modal.current?.close()}>
           <X />
         </button>
-        {show && <Scene initialLip={activeSlide.shadeHex} />}
+        {show && <Scene initialLip={activeSlide.palette[0].hex} />}
       </dialog>
     </div>
   );

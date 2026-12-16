@@ -75,7 +75,7 @@ export function SaveLookButton({
     <button
       type="button"
       onClick={toggleSave}
-      className={compact ? "pill-btn" : "outline"}
+      className={compact ? "card-action-btn" : "outline"}
       aria-pressed={saved}
       title={saved ? "Saved look" : "Save look"}
     >
@@ -187,19 +187,35 @@ export function PortfolioGallery({
             const img = imageFor(item);
             const lipHex = item.palette[0].hex.slice(1);
             return (
-              <article key={item.slug} className="look-card card">
-                <Link
-                  prefetch={false}
-                  href={`/portfolio/${item.slug}`}
-                  className="look-media"
-                >
-                  <div
-                    style={{ backgroundImage: `url(${img})` }}
-                    role="img"
-                    aria-label={`${item.title} bridal and makeover portrait`}
-                  />
+              <article key={item.slug} className="look-card">
+                <div className="look-media">
+                  <Link
+                    prefetch={false}
+                    href={`/portfolio/${item.slug}`}
+                    className="look-media-frame"
+                  >
+                    <Image
+                      src={img}
+                      alt={`${item.title} bridal and makeover portrait`}
+                      fill
+                      unoptimized
+                      loading="eager"
+                      sizes="(max-width: 680px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="look-card-photo"
+                    />
+                  </Link>
                   <span className="look-badge">{item.category}</span>
-                </Link>
+                  {!home && (
+                    <button
+                      type="button"
+                      className="look-quick-trigger"
+                      onClick={() => setActiveLook(item)}
+                      aria-label={`Quick Preview ${item.title}`}
+                    >
+                      <Eye size={13} /> Quick Preview
+                    </button>
+                  )}
+                </div>
                 <div className="look-body">
                   <div className="look-palette" aria-label="Signature shade palette">
                     {item.palette.map((swatch) => (
@@ -214,19 +230,21 @@ export function PortfolioGallery({
                   </div>
                   <h3>
                     <Link prefetch={false} href={`/portfolio/${item.slug}`}>
-                      {item.title}
-                      <ArrowUpRight size={18} />
+                      <span>{item.title}</span>
+                      <ArrowUpRight size={17} />
                     </Link>
                   </h3>
                   <p className="look-sub">{item.subtitle}</p>
                   {!home && (
                     <>
-                      <p className="look-meta">
-                        <strong>Makeup:</strong> {item.makeupSummary}
-                      </p>
-                      <p className="look-meta">
-                        <strong>Hair:</strong> {item.hairstyleSummary}
-                      </p>
+                      <div className="look-specs">
+                        <p className="look-meta">
+                          <strong>Makeup:</strong> {item.makeupSummary}
+                        </p>
+                        <p className="look-meta">
+                          <strong>Hair:</strong> {item.hairstyleSummary}
+                        </p>
+                      </div>
                       <div className="tag-row">
                         {item.occasions.slice(0, 3).map((occ) => (
                           <span key={occ} className="tag-chip">
@@ -235,16 +253,16 @@ export function PortfolioGallery({
                         ))}
                       </div>
                       <div className="look-actions">
-                        <button
-                          type="button"
-                          className="pill-btn"
-                          onClick={() => setActiveLook(item)}
-                        >
-                          <Eye size={14} /> Quick Preview
-                        </button>
                         <Link
                           prefetch={false}
-                          className="pill-btn"
+                          className="card-action-btn"
+                          href={`/portfolio/${item.slug}`}
+                        >
+                          <Eye size={14} /> View Look
+                        </Link>
+                        <Link
+                          prefetch={false}
+                          className="card-action-btn"
                           href={`/ai-studio/virtual-makeup?lip=${lipHex}`}
                         >
                           <Sparkles size={14} /> Try Look
@@ -256,10 +274,10 @@ export function PortfolioGallery({
                         />
                         <Link
                           prefetch={false}
-                          className="pill-btn primary"
+                          className="card-action-btn primary"
                           href={`/book?service=${item.recommendedService}&look=${item.slug}&artist=${item.suggestedArtist}`}
                         >
-                          <Calendar size={14} /> Book
+                          <Calendar size={14} /> Book Look
                         </Link>
                       </div>
                     </>

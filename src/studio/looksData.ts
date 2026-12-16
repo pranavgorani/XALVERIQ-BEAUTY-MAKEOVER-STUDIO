@@ -1,8 +1,15 @@
 import { slug } from "./catalog";
 
+export const HERO_SLIDESHOW_CONFIG = {
+  transitionDuration: 0.75,
+  transitionDurationMs: 750,
+  autoplayIntervalMs: 4000,
+} as const;
+
 export type PortfolioLook = {
   slug: string;
   title: string;
+  lookName: string;
   subtitle: string;
   category:
     | "Traditional Bridal"
@@ -10,6 +17,11 @@ export type PortfolioLook = {
     | "Modern & Minimal"
     | "Glam & Editorial";
   image: string;
+  heroDesktopImage: string;
+  heroMobileImage: string;
+  heroFocalPoint: string;
+  cardFocalPoint: string;
+  heroTone: "light" | "warm";
   description: string;
   occasions: string[];
   makeupSummary: string;
@@ -28,9 +40,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Royal Maharashtrian"),
     title: "Royal Maharashtrian",
+    lookName: "Terracotta Velvet",
     subtitle: "Paithani gold warmth, chandrakor bindi & sculpted kohl",
     category: "Regional Heritage",
     image: "/portfolio/royal-maharashtrian.jpg",
+    heroDesktopImage: "/hero/royal-maharashtrian.jpg",
+    heroMobileImage: "/portfolio/royal-maharashtrian.jpg",
+    heroFocalPoint: "70% 20%",
+    cardFocalPoint: "50% 20%",
+    heroTone: "light",
     description:
       "Rooted in Peshwa-era grace, pairing a velvety matte terracotta-crimson lip and kohl-lined eyes with emerald Paithani weave, a pearl-encrusted Nath, and a classic jasmine-adorned Ambada bun.",
     occasions: ["Muhurat Wedding", "Saptapadi", "Daytime Ceremony"],
@@ -57,9 +75,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Traditional South Indian"),
     title: "Traditional South Indian",
+    lookName: "Bronze Temple Glow",
     subtitle: "Jasmine gajra architecture, bronze lids & temple gold",
     category: "Regional Heritage",
     image: "/5.webp",
+    heroDesktopImage: "/hero/traditional-south-indian.jpg",
+    heroMobileImage: "/5.webp",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 22%",
+    heroTone: "light",
     description:
       "Luminous warm skin balanced against heirloom temple gold, rich bronze-copper shimmer lids, crisp winged liner, and an opulent low chignon encircled by fresh jasmine buds.",
     occasions: ["Morning Muhurtham", "Temple Wedding", "Reception"],
@@ -86,9 +110,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Punjabi Glamour"),
     title: "Punjabi Glamour",
+    lookName: "Rosewood Lustre",
     subtitle: "Luminous rose radiance, fluttery lashes & cascading waves",
     category: "Traditional Bridal",
     image: "/3.webp",
+    heroDesktopImage: "/hero/punjabi-glamour.jpg",
+    heroMobileImage: "/3.webp",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 20%",
+    heroTone: "light",
     description:
       "Joyful, camera-ready radiance with lifted rosy cheeks, diamond-lit inner eye corners, a plush rosewood satin lip, and voluminous glossy waves built for high-energy celebrations.",
     occasions: ["Anand Karaj", "Sangeet", "Engagement"],
@@ -115,9 +145,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Bengali Bridal"),
     title: "Bengali Bridal",
+    lookName: "Crimson Kolka",
     subtitle: "Chandan artwork, winged kohl & crimson Banarasi poise",
     category: "Regional Heritage",
     image: "/portfolio/bengali-bridal.jpg",
+    heroDesktopImage: "/hero/bengali-bridal.jpg",
+    heroMobileImage: "/portfolio/bengali-bridal.jpg",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 18%",
+    heroTone: "light",
     description:
       "Iconic Bengali bridal artistry celebrating intricate hand-painted white-and-red chandan brow arches, dramatic winged kohl, a luminous golden complexion, and a rich crimson lip.",
     occasions: ["Subho Drishti", "Biye", "Sindoor Daan"],
@@ -144,9 +180,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Gujarati Bridal"),
     title: "Gujarati Bridal",
+    lookName: "Panetar Ruby",
     subtitle: "Panetar crimson & gold, kundan framing & timeless warmth",
     category: "Traditional Bridal",
     image: "/0.webp",
+    heroDesktopImage: "/hero/gujarati-bridal.jpg",
+    heroMobileImage: "/0.webp",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 20%",
+    heroTone: "light",
     description:
       "Opulent heirloom bridal elegance featuring a deep velvet crimson lip, warmly smoked hazel eyes, soft natural skin freckles preserved, and heavy kundan jewelry harmonized under a red-gold odhani.",
     occasions: ["Varmala", "Pheras", "Garba Night"],
@@ -173,9 +215,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Contemporary Indian"),
     title: "Contemporary Indian",
+    lookName: "Molten Gold Glow",
     subtitle: "Molten bronze lids, bronzed skin & effortless movement",
     category: "Modern & Minimal",
     image: "/2.webp",
+    heroDesktopImage: "/hero/contemporary-indian.jpg",
+    heroMobileImage: "/2.webp",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 20%",
+    heroTone: "light",
     description:
       "Sun-kissed modern glamour with molten antique-gold shimmer swept across the lids, high-beam champagne cheek glow, an understated mocha-rose lip, and windswept waves.",
     occasions: ["Cocktail", "Sangeet", "Destination Reception"],
@@ -202,9 +250,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Minimal Bridal"),
     title: "Minimal Bridal",
+    lookName: "Petal Rose Satin",
     subtitle: "Blush organza softness, pearl luster & winged precision",
     category: "Modern & Minimal",
     image: "/bride-1120.webp",
+    heroDesktopImage: "/bride-1120.webp",
+    heroMobileImage: "/bride-720.webp",
+    heroFocalPoint: "64% 22%",
+    cardFocalPoint: "50% 20%",
+    heroTone: "light",
     description:
       "Whisper-light bridal luxury designed for intimate daylight vows: skin-like radiance, delicate champagne shimmer, feather-fine winged liner, and a sheer petal-rose lip.",
     occasions: ["Daytime Wedding", "Intimate Courtyard Vows", "Engagement"],
@@ -231,9 +285,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Soft Glam"),
     title: "Soft Glam",
+    lookName: "Dewy Caramel",
     subtitle: "Lit-from-within dewy skin, feathered brows & glossy nude",
     category: "Modern & Minimal",
     image: "/1.webp",
+    heroDesktopImage: "/hero/soft-glam.jpg",
+    heroMobileImage: "/1.webp",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 20%",
+    heroTone: "light",
     description:
       "Fresh, modern, and effortlessly polished: glass-skin hydration, brushed editorial brows, warm sun-flushed cheeks, and a high-shine rose-caramel lip.",
     occasions: ["Engagement", "Mehendi", "Roka", "Bridal Shower"],
@@ -260,9 +320,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Editorial Luxury"),
     title: "Editorial Luxury",
+    lookName: "Mulberry Couture",
     subtitle: "Smoky velvet kohl, plum-berry lip & architectural updo",
     category: "Glam & Editorial",
     image: "/4.webp",
+    heroDesktopImage: "/hero/editorial-luxury.jpg",
+    heroMobileImage: "/4.webp",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 20%",
+    heroTone: "warm",
     description:
       "High-fashion evening drama combining diffused charcoal-espresso smoky eyes, razor-sharp sculpted cheekbones, a deep velvet mulberry lip, and an architectural high chignon.",
     occasions: ["Reception", "Black-Tie Cocktail", "Fashion Editorial"],
@@ -289,9 +355,15 @@ export const portfolioLooks: PortfolioLook[] = [
   {
     slug: slug("Christian Bridal"),
     title: "Christian Bridal",
+    lookName: "Porcelain Rose",
     subtitle: "Porcelain-rose radiance, Chantilly lace & cathedral tulle",
     category: "Modern & Minimal",
     image: "/portfolio/christian-bridal.jpg",
+    heroDesktopImage: "/hero/christian-bridal.jpg",
+    heroMobileImage: "/portfolio/christian-bridal.jpg",
+    heroFocalPoint: "68% 18%",
+    cardFocalPoint: "50% 18%",
+    heroTone: "light",
     description:
       "Timeless romantic bridal elegance celebrating luminous porcelain-rose skin, soft champagne-taupe eyes, fluttery lashes, a petal-pink satin lip, and a sheer tulle veil tucked into an airy chignon.",
     occasions: ["Church Wedding", "Garden Vows", "Evening Reception"],

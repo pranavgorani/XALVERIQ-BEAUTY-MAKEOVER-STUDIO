@@ -192,14 +192,15 @@ try {
   await page.waitForURL(/login/);
   assert.match(page.url(), /login/);
   await go("/");
-  for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+  for (const width of [360, 390, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 930 });
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(180);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
       width,
+      "homepage overflow at " + width,
     );
-    if ([390, 1440].includes(width))
+    if ([390, 768, 1440].includes(width))
       await page.screenshot({ path: "test-output/" + width + ".jpg" });
     if (width === 360) {
       await page.getByRole("button", { name: "Menu" }).click();
@@ -208,24 +209,68 @@ try {
       await page.locator("nav").waitFor({ state: "hidden" });
     }
   }
-  console.log("PASS mobile and desktop widths, menu, redirect");
+  await page.setViewportSize({ width: 1440, height: 930 });
+  await page.locator(".hero-atelier-card small", { hasText: "Royal Maharashtrian" }).waitFor();
+  assert.deepEqual(
+    await page.locator(".hero-cinematic .slide-num").allInnerTexts(),
+    ["01", "10"],
+  );
+  await page.getByRole("button", { name: "Next collection slide" }).click();
+  await page.locator(".hero-atelier-card small", { hasText: "Traditional South Indian" }).waitFor();
+  await page.getByRole("button", { name: "Pause slideshow" }).click();
+  await page.getByRole("button", { name: "Play slideshow" }).waitFor();
+  await page.getByRole("button", { name: "Previous collection slide" }).click();
+  await page.locator(".hero-atelier-card small", { hasText: "Royal Maharashtrian" }).waitFor();
+  console.log("PASS mobile and desktop widths, menu, redirect, and 10-slide hero");
   await page.locator("nav a").first().click();
   await page.locator(".card").first().click();
   await page.getByText("Get a quote").click();
   await page.getByText("Review quotation").click();
   await page.getByText(/Deposit ₹/).waitFor();
   console.log("PASS home to quote");
-  await page.setViewportSize({ width: 1440, height: 930 });
   await go("/portfolio");
   assert.equal(await page.locator(".look-card").count(), 10);
+  for (const width of [360, 390, 768, 1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 930 });
+    await page.waitForTimeout(120);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+      "portfolio overflow at " + width,
+    );
+    if ([390, 1440].includes(width))
+      await page.screenshot({ path: "test-output/portfolio-" + width + ".jpg" });
+  }
+  await page.setViewportSize({ width: 1440, height: 930 });
+  await page.evaluate(() => window.scrollTo(0, 560));
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: "test-output/portfolio-cards-1440.jpg" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const cardMetrics = await page.evaluate(() => {
+    const imgs = Array.from(document.querySelectorAll(".look-card-photo")).map((img) => ({
+      complete: img.complete,
+      naturalWidth: img.naturalWidth,
+    }));
+    const tagHeights = Array.from(document.querySelectorAll(".tag-chip")).map(
+      (el) => el.getBoundingClientRect().height,
+    );
+    const btnHeights = Array.from(document.querySelectorAll(".card-action-btn")).map(
+      (el) => el.getBoundingClientRect().height,
+    );
+    return { imgs, tagHeights, btnHeights };
+  });
+  assert.equal(cardMetrics.imgs.length, 10);
+  assert.ok(cardMetrics.imgs.every((i) => i.complete && i.naturalWidth > 0), "all 10 portfolio images must load");
+  assert.ok(Math.max(...cardMetrics.tagHeights) <= 34, "occasion tags must stay compact");
+  assert.ok(Math.max(...cardMetrics.btnHeights) <= 46, "action buttons must stay compact");
   await page.getByRole("button", { name: "Regional Heritage" }).click();
   assert.equal(await page.locator(".look-card").count(), 3);
-  await page.getByRole("button", { name: "Quick Preview" }).first().click();
+  await page.getByRole("button", { name: /Quick Preview/ }).first().click();
   await page.locator("dialog.look-dialog[open]").waitFor();
   await page.getByRole("button", { name: "Close preview" }).click();
   await go("/portfolio/royal-maharashtrian");
   await page.getByText("Makeup Notes").waitFor();
-  console.log("PASS portfolio filtering, quick preview, and look detail page");
+  console.log("PASS portfolio filtering, compact layout, image load, quick preview, and look detail page");
 
   await go("/ai-studio/hairstyle");
   await page.getByRole("button", { name: "Hollywood Waves" }).click();
