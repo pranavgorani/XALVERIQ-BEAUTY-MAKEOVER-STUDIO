@@ -191,7 +191,45 @@ try {
   await go("/dashboard");
   await page.waitForURL(/login/);
   assert.match(page.url(), /login/);
+  await page.setViewportSize({ width: 1440, height: 930 });
   await go("/");
+  const heroBox = await page.locator(".hero-cinematic").boundingBox();
+  const cardBoxStart = await page.locator(".hero-atelier-card").boundingBox();
+  assert.ok(heroBox && cardBoxStart);
+  assert.ok(
+    Math.abs(heroBox.x + heroBox.width - (cardBoxStart.x + cardBoxStart.width) - 32) <= 6,
+    "card must be anchored ~32px from right edge",
+  );
+  assert.ok(
+    Math.abs(heroBox.y + heroBox.height - (cardBoxStart.y + cardBoxStart.height) - 48) <= 8,
+    "card must be anchored ~48px from bottom edge",
+  );
+  const initialNum = await page.locator(".hero-cinematic .slide-num").first().innerText();
+  await page.waitForTimeout(2800);
+  const laterNum = await page.locator(".hero-cinematic .slide-num").first().innerText();
+  assert.notEqual(laterNum, initialNum, "slideshow must auto-advance continuously at 1250ms");
+  const cardBoxLater = await page.locator(".hero-atelier-card").boundingBox();
+  assert.ok(
+    Math.abs(cardBoxStart.x - cardBoxLater.x) <= 2 &&
+      Math.abs(cardBoxStart.y - cardBoxLater.y) <= 2,
+    "card position must stay fixed across slide changes",
+  );
+  await page.screenshot({ path: "test-output/hero-auto-1440.jpg" });
+  await page.getByRole("button", { name: "Pause slideshow" }).click();
+  await page.getByRole("button", { name: "Play slideshow" }).waitFor();
+  const pausedNum = await page.locator(".hero-cinematic .slide-num").first().innerText();
+  await page.getByRole("button", { name: "Next collection slide" }).click();
+  const nextNum = await page.locator(".hero-cinematic .slide-num").first().innerText();
+  assert.notEqual(nextNum, pausedNum);
+  await page.getByRole("button", { name: "Previous collection slide" }).click();
+  assert.equal(
+    await page.locator(".hero-cinematic .slide-num").first().innerText(),
+    pausedNum,
+  );
+  await page.getByRole("button", { name: "View in 3D" }).click();
+  await page.locator("dialog[open] .scene canvas").waitFor();
+  await page.getByRole("button", { name: "Close" }).click();
+
   for (const width of [360, 390, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 930 });
     await page.waitForTimeout(180);
@@ -210,18 +248,11 @@ try {
     }
   }
   await page.setViewportSize({ width: 1440, height: 930 });
-  await page.locator(".hero-atelier-card small", { hasText: "Royal Maharashtrian" }).waitFor();
-  assert.deepEqual(
-    await page.locator(".hero-cinematic .slide-num").allInnerTexts(),
-    ["01", "10"],
+  assert.equal(
+    await page.locator(".hero-cinematic .slide-num").nth(1).innerText(),
+    "10",
   );
-  await page.getByRole("button", { name: "Next collection slide" }).click();
-  await page.locator(".hero-atelier-card small", { hasText: "Traditional South Indian" }).waitFor();
-  await page.getByRole("button", { name: "Pause slideshow" }).click();
-  await page.getByRole("button", { name: "Play slideshow" }).waitFor();
-  await page.getByRole("button", { name: "Previous collection slide" }).click();
-  await page.locator(".hero-atelier-card small", { hasText: "Royal Maharashtrian" }).waitFor();
-  console.log("PASS mobile and desktop widths, menu, redirect, and 10-slide hero");
+  console.log("PASS mobile and desktop widths, menu, redirect, bottom-right card, and 1.25s continuous 10-slide hero");
   await page.locator("nav a").first().click();
   await page.locator(".card").first().click();
   await page.getByText("Get a quote").click();

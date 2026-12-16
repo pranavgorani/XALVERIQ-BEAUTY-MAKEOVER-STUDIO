@@ -1,9 +1,12 @@
 import { slug } from "./catalog";
 
 export const HERO_SLIDESHOW_CONFIG = {
+  autoplay: true,
+  infiniteLoop: true,
+  autoplayInterval: 1250,
+  autoplayIntervalMs: 1250,
   transitionDuration: 0.75,
   transitionDurationMs: 750,
-  autoplayIntervalMs: 4000,
 } as const;
 
 export type PortfolioLook = {

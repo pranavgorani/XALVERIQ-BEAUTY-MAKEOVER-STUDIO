@@ -774,21 +774,20 @@ dialog canvas {
   color: #463c37;
 }
 .hero-atelier-card {
-  position: relative;
-  right: auto;
-  bottom: auto;
-  z-index: 2;
+  position: absolute;
+  right: 32px;
+  bottom: 48px;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 18px;
-  background: rgba(250, 249, 246, 0.88);
+  width: 356px;
+  padding: 16px 20px;
+  background: rgba(250, 249, 246, 0.9);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(184, 148, 100, 0.4);
-  border-radius: 16px;
-  box-shadow: 0 18px 40px rgba(41, 35, 33, 0.12);
-  max-width: 360px;
-  flex-shrink: 0;
+  border: 1px solid rgba(184, 148, 100, 0.42);
+  border-radius: 18px;
+  box-shadow: 0 18px 40px rgba(41, 35, 33, 0.14);
 }
 .atelier-orb-wrap {
   position: relative;
@@ -812,18 +811,31 @@ dialog canvas {
 }
 .atelier-meta {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.atelier-content {
+  display: grid;
+  gap: 3px;
 }
 .atelier-meta small {
   font-size: 10px;
   color: var(--gold);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.15em;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .atelier-meta strong {
   font-family: var(--serif);
   font-size: 21px;
   font-weight: 500;
-  line-height: 1.1;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .atelier-dots {
   display: flex;
@@ -834,24 +846,26 @@ dialog canvas {
 .atelier-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 4px;
-  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+  flex-wrap: nowrap;
 }
 .atelier-link,
 .atelier-3d-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink);
-  padding: 5px 10px;
+  padding: 6px 11px;
   border-radius: 999px;
   border: 1px solid #cbbcab;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
 }
 .atelier-link {
   background: var(--ink);
@@ -870,22 +884,27 @@ dialog canvas {
 .hero-controls-bar {
   position: absolute;
   left: 6%;
-  right: 6%;
-  bottom: 24px;
+  right: 32px;
+  bottom: 14px;
   z-index: 3;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  pointer-events: none;
+}
+.hero-controls-bar > * {
+  pointer-events: auto;
 }
 .hero.hero-cinematic .slides {
   position: static;
+  margin-bottom: 14px;
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(250, 249, 246, 0.85);
+  background: rgba(250, 249, 246, 0.88);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(184, 148, 100, 0.3);
   color: var(--ink);
@@ -1410,7 +1429,7 @@ dialog canvas {
   .hero.hero-cinematic {
     height: auto;
     min-height: 540px;
-    padding: 44px 5% 84px;
+    padding: 44px 5% 110px;
   }
   .hero-scrim.light,
   .hero-scrim.warm {
@@ -1427,10 +1446,20 @@ dialog canvas {
     align-items: flex-start;
   }
   .hero.hero-cinematic p {
-    max-width: 42ch;
+    max-width: 38ch;
   }
   .hero.hero-cinematic .row {
     max-width: none;
+  }
+  .hero-atelier-card {
+    right: 24px;
+    bottom: 42px;
+    width: 320px;
+    padding: 14px 16px;
+  }
+  .hero-controls-bar {
+    left: 5%;
+    right: 24px;
   }
 }
 
@@ -1485,17 +1514,25 @@ dialog canvas {
     max-width: none;
   }
   .hero-atelier-card {
+    position: relative;
+    right: auto;
+    bottom: auto;
     width: 100%;
     max-width: 100%;
-    margin: 4px 0 0;
+    padding: 14px 16px;
+    margin: 18px 0 0;
   }
   .hero-controls-bar {
     position: relative;
     left: auto;
     right: auto;
     bottom: auto;
-    margin-top: 18px;
+    margin-top: 14px;
     flex-wrap: wrap;
+    align-items: center;
+  }
+  .hero.hero-cinematic .slides {
+    margin-bottom: 0;
   }
   .hero.hero-cinematic .credit {
     color: #5b4c42;

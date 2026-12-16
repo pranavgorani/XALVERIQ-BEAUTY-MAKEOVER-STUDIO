@@ -97,8 +97,7 @@ const formatSlideNum = (n: number) => String(n).padStart(2, "0");
 export function Hero() {
   const slides = portfolioLooks;
   const [i, set] = useState(0);
-  const [userPaused, setUserPaused] = useState(false);
-  const [hoverPaused, setHoverPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(!HERO_SLIDESHOW_CONFIG.autoplay);
   const [isMobile, setIsMobile] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
@@ -106,40 +105,45 @@ export function Hero() {
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 768px)");
+    const mq = window.matchMedia("(max-width: 680px)");
     const sync = () => setIsMobile(mq.matches);
     queueMicrotask(sync);
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Preload only the upcoming slide progressively
+  // Preload upcoming slides progressively for smooth 1.25s transitions
   useEffect(() => {
-    const nextSlide = slides[(i + 1) % slides.length];
-    const src = isMobile
-      ? nextSlide.heroMobileImage
-      : nextSlide.heroDesktopImage;
-    const pre = new window.Image();
-    pre.src = src;
+    for (const offset of [1, 2]) {
+      const upcoming = slides[(i + offset) % slides.length];
+      const pre = new window.Image();
+      pre.src = isMobile
+        ? upcoming.heroMobileImage
+        : upcoming.heroDesktopImage;
+    }
   }, [i, isMobile, slides]);
 
-  const paused = userPaused || hoverPaused || Boolean(reduceMotion);
+  const paused = userPaused || Boolean(reduceMotion);
 
   useEffect(() => {
     if (paused) return;
     let timer = 0;
-    const startTimer = () => {
+    const scheduleNext = () => {
       window.clearTimeout(timer);
       if (document.visibilityState === "hidden") return;
       timer = window.setTimeout(() => {
-        set((prev) => (prev + 1) % slides.length);
+        set((prev) =>
+          HERO_SLIDESHOW_CONFIG.infiniteLoop
+            ? (prev + 1) % slides.length
+            : Math.min(prev + 1, slides.length - 1),
+        );
       }, HERO_SLIDESHOW_CONFIG.autoplayIntervalMs);
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") window.clearTimeout(timer);
-      else startTimer();
+      else scheduleNext();
     };
-    startTimer();
+    scheduleNext();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.clearTimeout(timer);
@@ -161,8 +165,6 @@ export function Hero() {
       tabIndex={0}
       aria-roledescription="carousel"
       aria-label="Bridal collection slideshow"
-      onMouseEnter={() => setHoverPaused(true)}
-      onMouseLeave={() => setHoverPaused(false)}
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft") goPrev();
         else if (e.key === "ArrowRight") goNext();
@@ -186,7 +188,7 @@ export function Hero() {
           <motion.div
             key={activeSlide.slug}
             className="hero-slide-layer"
-            initial={reduceMotion ? false : { opacity: 0, scale: 1.04 }}
+            initial={reduceMotion ? false : { opacity: 0, scale: 1.045 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={reduceMotion ? undefined : { opacity: 0 }}
             transition={{
@@ -200,7 +202,7 @@ export function Hero() {
               alt={`${activeSlide.title} — ${activeSlide.lookName}`}
               fill
               unoptimized
-              loading={i === 0 ? "eager" : "lazy"}
+              loading="eager"
               fetchPriority={i === 0 ? "high" : "auto"}
               src={activeSrc}
               className="hero-slide-img"
@@ -240,63 +242,75 @@ export function Hero() {
             </Link>
           </div>
         </div>
-
-        {/* Active collection floating card */}
-        <aside
-          className="hero-atelier-card"
-          aria-live="polite"
-          aria-label="Active bridal collection"
-        >
-          <div className="atelier-orb-wrap" aria-hidden="true">
-            <motion.span
-              className="atelier-ring"
-              animate={reduceMotion ? undefined : { rotate: 360 }}
-              transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
-            />
-            <span
-              className="atelier-lip-drop"
-              style={{
-                background: `radial-gradient(circle at 30% 30%, #ffffff55, ${activeSlide.palette[0].hex})`,
-              }}
-            />
-          </div>
-          <div className="atelier-meta">
-            <small>{activeSlide.title}</small>
-            <strong>{activeSlide.lookName}</strong>
-            <div className="atelier-dots">
-              {activeSlide.palette.map((sw) => (
-                <span
-                  key={sw.label}
-                  className="mini-swatch"
-                  style={{ background: sw.hex }}
-                  title={`${sw.label}: ${sw.hex}`}
-                />
-              ))}
-            </div>
-            <div className="atelier-actions">
-              <Link
-                prefetch={false}
-                href={`/portfolio/${activeSlide.slug}`}
-                className="atelier-link"
-              >
-                View Look ↗
-              </Link>
-              <button
-                type="button"
-                className="atelier-3d-btn"
-                onClick={() => {
-                  toggle(true);
-                  modal.current?.showModal();
-                }}
-              >
-                <Box size={13} /> View in 3D
-              </button>
-            </div>
-          </div>
-        </aside>
       </div>
 
-      {/* Bottom slideshow controls */}
+      {/* Bottom-right anchored floating collection card */}
+      <aside
+        className="hero-atelier-card"
+        aria-live="polite"
+        aria-label="Active bridal collection"
+      >
+        <div className="atelier-orb-wrap" aria-hidden="true">
+          <motion.span
+            className="atelier-ring"
+            animate={reduceMotion ? undefined : { rotate: 360 }}
+            transition={{ duration: 22, repeat: Infinity, ease: "linear" }}
+          />
+          <span
+            className="atelier-lip-drop"
+            style={{
+              background: `radial-gradient(circle at 30% 30%, #ffffff55, ${activeSlide.palette[0].hex})`,
+              transition: "background 0.35s ease",
+            }}
+          />
+        </div>
+        <div className="atelier-meta">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeSlide.slug}
+              className="atelier-content"
+              initial={reduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={reduceMotion ? undefined : { opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.25 }}
+            >
+              <small>{activeSlide.title}</small>
+              <strong>{activeSlide.lookName}</strong>
+              <div className="atelier-dots">
+                {activeSlide.palette.map((sw) => (
+                  <span
+                    key={sw.label}
+                    className="mini-swatch"
+                    style={{ background: sw.hex }}
+                    title={`${sw.label}: ${sw.hex}`}
+                  />
+                ))}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+          <div className="atelier-actions">
+            <Link
+              prefetch={false}
+              href={`/portfolio/${activeSlide.slug}`}
+              className="atelier-link"
+            >
+              View Look ↗
+            </Link>
+            <button
+              type="button"
+              className="atelier-3d-btn"
+              onClick={() => {
+                toggle(true);
+                modal.current?.showModal();
+              }}
+            >
+              <Box size={13} /> View in 3D
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Bottom-left slideshow controls & disclosure */}
       <div className="hero-controls-bar">
         <div className="slides">
           <button
